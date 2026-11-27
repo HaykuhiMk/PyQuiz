@@ -1,6 +1,8 @@
 import { api } from "./api.js";
 import { getTopicTaxonomy, getTopicNamer } from "./topics.js";
 import { createDistractorFields } from "./distractorFields.js";
+import { createAnswerPicker, createTopicChips } from "./adminFormHelpers.js";
+import { showListCount, showPageTotal } from "./adminLists.js";
 
 // Option values are stable topic ids; the visible text is the display name.
 function populateTopicOptions(select, topics) {
@@ -37,6 +39,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     const editForm = document.getElementById("edit-question-form");
     const editStatus = document.getElementById("edit-status");
     const cancelEditBtn = document.getElementById("cancel-edit-btn");
+    const closeEditBtn = document.getElementById("close-edit-btn");
+    const editBackdrop = document.getElementById("edit-backdrop");
+    const listStatus = document.getElementById("list-status");
     const editPrimaryTopicSelect = document.getElementById("edit-primary-topic");
     const editSecondaryTopicsSelect = document.getElementById("edit-secondary-topics");
 
@@ -50,6 +55,17 @@ document.addEventListener("DOMContentLoaded", async () => {
         optionsInput: document.getElementById("edit-options"),
         answerInput: document.getElementById("edit-answer"),
     });
+    const answerPicker = createAnswerPicker({
+        container: document.getElementById("edit-answer-picker"),
+        optionsInput: document.getElementById("edit-options"),
+        answerInput: document.getElementById("edit-answer"),
+    });
+    const topicChips = createTopicChips({
+        container: document.getElementById("edit-secondary-topic-chips"),
+        select: editSecondaryTopicsSelect,
+        primarySelect: editPrimaryTopicSelect,
+    });
+    const clearFiltersBtn = document.getElementById("clear-filters-btn");
 
     function escapeHTML(str = "") {
         return String(str).replace(/[&<>"']/g, (match) => ({
@@ -59,6 +75,47 @@ document.addEventListener("DOMContentLoaded", async () => {
             '"': "&quot;",
             "'": "&#39;",
         }[match]));
+    }
+
+    // A status line: an error in red, otherwise a confirmation.
+    function setStatus(element, message, isError = false) {
+        element.textContent = message;
+        element.classList.toggle("is-error", isError);
+    }
+
+    // The edit form opens as a side panel over the list. Esc, Cancel, the
+    // close button or a click outside closes it without saving.
+    let returnFocusTo = null;
+
+    function openEditPanel() {
+        returnFocusTo = document.activeElement;
+        editSection.hidden = false;
+        editBackdrop.hidden = false;
+        document.body.classList.add("admin-panel-open");
+        editSection.scrollTop = 0;
+        document.getElementById("edit-question-text").focus({ preventScroll: true });
+        document.addEventListener("keydown", onPanelKeydown);
+    }
+
+    function closeEditPanel() {
+        editingId = null;
+        editForm.reset();
+        distractorFields.setValue([]);
+        answerPicker.refresh();
+        topicChips.refresh();
+        editSection.hidden = true;
+        editBackdrop.hidden = true;
+        document.body.classList.remove("admin-panel-open");
+        document.removeEventListener("keydown", onPanelKeydown);
+        if (returnFocusTo && document.contains(returnFocusTo)) returnFocusTo.focus();
+        returnFocusTo = null;
+    }
+
+    function onPanelKeydown(event) {
+        if (event.key === "Escape") {
+            event.preventDefault();
+            closeEditPanel();
+        }
     }
 
     // Next is enabled only when the server says another page exists (a
@@ -77,7 +134,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     async function loadQuestions() {
         const load = ++latestLoad;
-        tableBody.innerHTML = `<tr><td colspan="7">Loading...</td></tr>`;
+        tableBody.innerHTML = `<tr><td colspan="6">Loading...</td></tr>`;
         try {
             const topics = filterTopic.value ? [filterTopic.value] : [];
             const difficulty = filterDifficulty.value;
@@ -91,10 +148,14 @@ document.addEventListener("DOMContentLoaded", async () => {
 
             hasNextPage = Boolean(meta.hasNextPage);
             pageLabel.textContent = `Page ${currentPage}`;
+            showPageTotal(meta);
+            const filtered = Boolean(filterTopic.value || filterDifficulty.value);
+            showListCount(meta.total, filtered ? ["question matches", "questions match"] : ["question", "questions"]);
+            clearFiltersBtn.hidden = !filtered;
             updatePager();
 
             if (!questions.length) {
-                tableBody.innerHTML = `<tr><td colspan="7">No questions found.</td></tr>`;
+                tableBody.innerHTML = `<tr><td colspan="6"><div class="admin-empty">${filtered ? "No questions match these filters." : "No questions yet."}</div></td></tr>`;
                 return;
             }
 
@@ -102,19 +163,21 @@ document.addEventListener("DOMContentLoaded", async () => {
                 .map(
                     (q) => `
                 <tr>
-                    <td><code class="question-id">${escapeHTML(String(q._id))}</code></td>
-                    <td>${escapeHTML(q.question)}</td>
+                    <td><div class="question-id-cell"><code class="question-id">${escapeHTML(String(q._id))}</code><button type="button" class="admin-iconbtn copy-id-btn" data-id="${escapeHTML(String(q._id))}" aria-label="Copy id ${escapeHTML(String(q._id))}" title="Copy id"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="11" height="11"/><path d="M5 15V4h11"/></svg></button></div></td>
+                    <td class="question-text">${escapeHTML(q.question)}</td>
                     <td><code class="question-code-line" title="${escapeHTML(firstCodeLine(q.code, Infinity))}">${escapeHTML(firstCodeLine(q.code))}</code></td>
-                    <td>${escapeHTML(q.difficulty)}</td>
-                    <td>${escapeHTML(q.primaryTopic ? topicName(q.primaryTopic) : "")}</td>
-                    <td>${escapeHTML((q.secondaryTopics || []).map(topicName).join(", "))}</td>
+                    <td><span class="badge admin-diff admin-diff--${escapeHTML(q.difficulty)}">${escapeHTML(q.difficulty)}</span></td>
                     <td>
-                        <button type="button" class="secondary-btn edit-btn" data-id="${q._id}">
-                            <i class="fas fa-pen"></i> Edit
-                        </button>
-                        <button type="button" class="danger-btn delete-btn" data-id="${q._id}">
-                            <i class="fas fa-trash"></i> Delete
-                        </button>
+                        <div class="admin-topics">
+                            <span>${escapeHTML(q.primaryTopic ? topicName(q.primaryTopic) : "")}</span>
+                            ${(q.secondaryTopics || []).length ? `<span class="admin-topics__secondary">${escapeHTML(q.secondaryTopics.map(topicName).join(", "))}</span>` : ""}
+                        </div>
+                    </td>
+                    <td>
+                        <div class="admin-actions">
+                            <button type="button" class="secondary-btn edit-btn" data-id="${q._id}">Edit</button>
+                            <button type="button" class="danger-btn delete-btn" data-id="${q._id}" aria-label="Delete question ${q._id}">Delete</button>
+                        </div>
                     </td>
                 </tr>
             `
@@ -127,12 +190,30 @@ document.addEventListener("DOMContentLoaded", async () => {
             tableBody.querySelectorAll(".delete-btn").forEach((btn) => {
                 btn.addEventListener("click", () => handleDelete(btn.dataset.id));
             });
+            tableBody.querySelectorAll(".copy-id-btn").forEach((btn) => {
+                btn.addEventListener("click", () => copyId(btn));
+            });
         } catch (error) {
             if (load !== latestLoad) return;
             console.error("Error loading questions:", error);
             hasNextPage = false;
             updatePager();
-            tableBody.innerHTML = `<tr><td colspan="7">Error: ${escapeHTML(error.message)}</td></tr>`;
+            showListCount(null);
+            tableBody.innerHTML = `<tr><td colspan="6"><div class="admin-empty is-error">Couldn't load the questions: ${escapeHTML(error.message)}</div></td></tr>`;
+        }
+    }
+
+    async function copyId(btn) {
+        try {
+            await navigator.clipboard.writeText(btn.dataset.id);
+            btn.classList.add("is-done");
+            btn.title = "Copied";
+            setTimeout(() => {
+                btn.classList.remove("is-done");
+                btn.title = "Copy id";
+            }, 1500);
+        } catch {
+            setStatus(listStatus, "Couldn't copy the id: select it and copy it by hand.", true);
         }
     }
 
@@ -144,8 +225,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         return text.length > max ? `${text.slice(0, max - 1)}…` : text;
     }
 
-    // Loads a question into the edit form; resolves to false (and alerts)
-    // if it can't be loaded, unless `quiet` (then the caller reports it).
+    // Loads a question into the edit panel; resolves to false (and says so
+    // above the list) if it can't be loaded, unless `quiet` (then the caller
+    // reports it).
     async function startEdit(id, { quiet = false } = {}) {
         try {
             const question = await api.getAdminQuestion(id);
@@ -163,13 +245,14 @@ document.addEventListener("DOMContentLoaded", async () => {
             });
             document.getElementById("edit-explanation").value = question.explanation;
             distractorFields.setValue(question.distractors || []);
-            editStatus.textContent = "";
-            editSection.hidden = false;
-            editSection.scrollIntoView({ behavior: "smooth" });
+            answerPicker.refresh();
+            topicChips.refresh();
+            setStatus(editStatus, "");
+            if (editSection.hidden) openEditPanel();
             return true;
         } catch (error) {
             if (quiet) throw error;
-            alert("Error loading question: " + error.message);
+            setStatus(listStatus, `Couldn't open the question. ${error.message}`, true);
             return false;
         }
     }
@@ -196,13 +279,11 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (!confirm("Delete this question? This cannot be undone.")) return;
         try {
             await api.deleteQuestion(id);
-            if (editingId === id) {
-                editingId = null;
-                editSection.hidden = true;
-            }
+            if (editingId === id) closeEditPanel();
+            setStatus(listStatus, "Question deleted.");
             await loadQuestions();
         } catch (error) {
-            alert("Error deleting question: " + error.message);
+            setStatus(listStatus, `Couldn't delete the question. ${error.message}`, true);
         }
     }
 
@@ -219,11 +300,11 @@ document.addEventListener("DOMContentLoaded", async () => {
         const answer = document.getElementById("edit-answer").value.trim();
 
         if (!options.includes(answer)) {
-            alert("Correct answer must be one of the options!");
+            setStatus(editStatus, "The correct answer must be one of the options.", true);
             return;
         }
         if (new Set(options).size !== options.length) {
-            alert("Options must all be different!");
+            setStatus(editStatus, "The options must all be different.", true);
             return;
         }
         if (!distractorFields.confirmDroppedTags()) return;
@@ -247,23 +328,30 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         try {
             await api.updateQuestion(editingId, payload);
-            editStatus.textContent = "Question updated successfully!";
+            setStatus(editStatus, "Changes saved.");
             await loadQuestions();
         } catch (error) {
-            alert("Error updating question: " + error.message);
+            setStatus(editStatus, `Couldn't save the changes. ${error.message}`, true);
         }
     });
 
-    cancelEditBtn.addEventListener("click", () => {
-        editingId = null;
-        editForm.reset();
-        distractorFields.setValue([]);
-        editSection.hidden = true;
-    });
+    cancelEditBtn.addEventListener("click", closeEditPanel);
+    closeEditBtn.addEventListener("click", closeEditPanel);
+    editBackdrop.addEventListener("click", closeEditPanel);
 
-    filterBtn.addEventListener("click", () => {
+    // Filters apply as soon as they change; the Apply button stays for
+    // keyboard users and as a reload.
+    function applyFilters() {
         currentPage = 1;
         loadQuestions();
+    }
+    filterBtn.addEventListener("click", applyFilters);
+    filterTopic.addEventListener("change", applyFilters);
+    filterDifficulty.addEventListener("change", applyFilters);
+    clearFiltersBtn.addEventListener("click", () => {
+        filterTopic.value = "";
+        filterDifficulty.value = "";
+        applyFilters();
     });
 
     prevBtn.addEventListener("click", () => {

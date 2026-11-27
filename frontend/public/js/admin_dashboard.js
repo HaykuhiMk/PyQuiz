@@ -1,12 +1,20 @@
 import { api } from "./api.js";
 import { getTopicTaxonomy } from "./topics.js";
 import { createDistractorFields } from "./distractorFields.js";
+import { createAnswerPicker, createTopicChips } from "./adminFormHelpers.js";
 
 // Option values are stable topic ids; the visible text is the display name.
 function populateTopicOptions(select, topics) {
     select.innerHTML = topics
         .map((topic) => `<option value="${escapeTopicText(topic.id)}">${escapeTopicText(topic.name)}</option>`)
         .join("");
+}
+
+// The form's status line, under the Add button: success or a specific error.
+function setStatus(message, isError = false) {
+    const status = document.getElementById("question-success");
+    status.textContent = message;
+    status.classList.toggle("is-error", isError);
 }
 
 function escapeTopicText(value) {
@@ -32,6 +40,16 @@ document.addEventListener("DOMContentLoaded", async () => {
         optionsInput: document.getElementById("options"),
         answerInput: document.getElementById("answer"),
     });
+    const answerPicker = createAnswerPicker({
+        container: document.getElementById("answer-picker"),
+        optionsInput: document.getElementById("options"),
+        answerInput: document.getElementById("answer"),
+    });
+    const topicChips = createTopicChips({
+        container: document.getElementById("secondary-topic-chips"),
+        select: secondaryTopicsSelect,
+        primarySelect: primaryTopicSelect,
+    });
 
     if (questionForm) {
         questionForm.addEventListener("submit", async (event) => {
@@ -48,11 +66,11 @@ document.addEventListener("DOMContentLoaded", async () => {
             const explanation = document.getElementById("explanation").value.trim();
             const options = optionsInput.split("\n").map(option => option.trim()).filter(option => option !== "");
             if (!options.includes(answer)) {
-                alert("Correct answer must be one of the options!");
+                setStatus("The correct answer must be one of the options.", true);
                 return;
             }
             if (new Set(options).size !== options.length) {
-                alert("Options must all be different!");
+                setStatus("The options must all be different.", true);
                 return;
             }
             if (!distractorFields.confirmDroppedTags()) return;
@@ -70,12 +88,15 @@ document.addEventListener("DOMContentLoaded", async () => {
             };
             try {
                 await api.addQuestion(questionData);
-                document.getElementById("question-success").textContent = "Question added successfully!";
+                setStatus("Question added. The form is ready for the next one.");
                 questionForm.reset();
                 distractorFields.setValue([]);
+                answerPicker.refresh();
+                topicChips.refresh();
+                document.getElementById("question-text").focus();
             } catch (error) {
                 console.error("Error submitting question:", error);
-                alert("Error: " + (error.message || "Failed to add question"));
+                setStatus(`Couldn't add the question. ${error.message || ""}`.trim(), true);
             }
         });
     } else {

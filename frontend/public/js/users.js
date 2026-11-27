@@ -1,4 +1,5 @@
 import { api } from "./api.js";
+import { showListCount, showPageTotal, initials } from "./adminLists.js";
 
 document.addEventListener("DOMContentLoaded", async () => {
     try {
@@ -13,6 +14,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     let hasNextPage = false;
 
     const tableBody = document.getElementById("user-list-body");
+    const listStatus = document.getElementById("list-status");
     const pageLabel = document.getElementById("page-label");
     const prevBtn = document.getElementById("prev-page-btn");
     const nextBtn = document.getElementById("next-page-btn");
@@ -48,36 +50,40 @@ document.addEventListener("DOMContentLoaded", async () => {
             if (load !== latestLoad) return;
             hasNextPage = Boolean(meta.hasNextPage);
             pageLabel.textContent = `Page ${currentPage}`;
+            showPageTotal(meta);
+            showListCount(meta.total, ["account", "accounts"]);
             updatePager();
 
             if (!users.length) {
-                tableBody.innerHTML = `<tr><td colspan="7">No users found.</td></tr>`;
+                tableBody.innerHTML = `<tr><td colspan="7"><div class="admin-empty">No accounts yet.</div></td></tr>`;
                 return;
             }
 
             tableBody.innerHTML = users
                 .map((user) => {
                     const isAdmin = user.role === "admin";
-                    const statusLabel = user.banned ? "Banned" : "Active";
+                    const statusLabel = user.banned
+                        ? `<span class="badge badge-error">Banned</span>`
+                        : `<span class="badge badge-success">Active</span>`;
+                    const roleLabel = isAdmin
+                        ? `<span class="badge badge-brand">Admin</span>`
+                        : `<span class="badge">Learner</span>`;
+                    // Admin accounts can't be banned here.
                     const actionButton = isAdmin
-                        ? `<span class="admin-badge">Admin</span>`
+                        ? ""
                         : user.banned
-                          ? `<button type="button" class="secondary-btn unban-btn" data-id="${user._id}">
-                                <i class="fas fa-user-check"></i> Unban
-                             </button>`
-                          : `<button type="button" class="danger-btn ban-btn" data-id="${user._id}">
-                                <i class="fas fa-user-slash"></i> Ban
-                             </button>`;
+                          ? `<button type="button" class="secondary-btn unban-btn" data-id="${user._id}">Unban</button>`
+                          : `<button type="button" class="danger-btn ban-btn" data-id="${user._id}">Ban</button>`;
 
                     return `
                     <tr>
-                        <td>${escapeHTML(user.username)}</td>
-                        <td>${escapeHTML(user.email)}</td>
-                        <td>${escapeHTML(user.role)}</td>
-                        <td>${user.stats?.totalPoints ?? 0}</td>
-                        <td>${user.stats?.totalAnswered ?? 0}</td>
+                        <td><div class="admin-person"><span class="admin-avatar${isAdmin ? " is-admin" : ""}" aria-hidden="true">${escapeHTML(initials(user.username))}</span><span class="admin-person__name">${escapeHTML(user.username)}</span></div></td>
+                        <td class="admin-muted-cell">${escapeHTML(user.email)}</td>
+                        <td>${roleLabel}</td>
+                        <td class="admin-num">${(user.stats?.totalPoints ?? 0).toLocaleString()}</td>
+                        <td class="admin-num">${(user.stats?.totalAnswered ?? 0).toLocaleString()}</td>
                         <td>${statusLabel}</td>
-                        <td>${actionButton}</td>
+                        <td><div class="admin-actions">${actionButton}</div></td>
                     </tr>
                 `;
                 })
@@ -94,7 +100,8 @@ document.addEventListener("DOMContentLoaded", async () => {
             console.error("Error loading users:", error);
             hasNextPage = false;
             updatePager();
-            tableBody.innerHTML = `<tr><td colspan="7">Error: ${escapeHTML(error.message)}</td></tr>`;
+            showListCount(null);
+            tableBody.innerHTML = `<tr><td colspan="7"><div class="admin-empty is-error">Couldn't load the accounts: ${escapeHTML(error.message)}</div></td></tr>`;
         }
     }
 
@@ -104,9 +111,12 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         try {
             await api.setUserBanned(id, banned);
+            listStatus.textContent = banned ? "Account banned." : "Account unbanned.";
+            listStatus.classList.remove("is-error");
             await loadUsers();
         } catch (error) {
-            alert(`Error updating user: ${error.message}`);
+            listStatus.textContent = `Couldn't ${action} the account. ${error.message}`;
+            listStatus.classList.add("is-error");
         }
     }
 

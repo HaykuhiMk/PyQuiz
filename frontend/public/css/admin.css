@@ -1,0 +1,872 @@
+/* ─── Admin pages ───
+   The admin pages use the learner app shell (header_footer.css: the
+   .pq-side sidebar, the .pq-app-topbar and its mobile drawer) and the
+   design system's cards, fields, tables and badges. This file adds the
+   admin-specific layout: the page width, form cards, the list toolbar,
+   tables that scroll inside their card on small screens, and the edit
+   panel. */
+
+/* Skip link: hidden until focused. */
+.admin-skip {
+  position: absolute;
+  left: var(--space-4);
+  top: -100px;
+  z-index: 2000;
+  padding: var(--space-2) var(--space-4);
+  background: var(--brand);
+  color: var(--on-brand);
+  font-weight: 600;
+}
+
+.admin-skip:focus {
+  top: var(--space-2);
+}
+
+.admin-main {
+  /* A flex item of the app shell's body: without min-width 0 it would grow
+     to fit a wide table instead of letting the table scroll in its card. */
+  min-width: 0;
+  max-width: 920px;
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-5) var(--space-8);
+}
+
+.admin-main--wide {
+  max-width: 1240px;
+}
+
+.admin-main:focus {
+  outline: none;
+}
+
+.admin-page .pq-page-head h1 {
+  font-size: var(--text-title);
+  line-height: 30px;
+}
+
+.admin-page .pq-page-head p {
+  margin: var(--space-1) 0 0;
+}
+
+.admin-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.admin-count {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.15rem 0.6rem;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--fold-deep);
+  background: var(--brand-soft);
+  border: 1px solid var(--line);
+}
+
+.admin-count[hidden] {
+  display: none;
+}
+
+/* Sidebar: the "Admin" tag next to the logo, and a full-width logout. */
+.admin-side__tag {
+  margin-right: auto;
+  margin-left: var(--space-2);
+}
+
+.pq-side__logout {
+  width: 100%;
+}
+
+/* ─── Forms ─── */
+.admin-form {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.admin-card {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  box-shadow: var(--shadow-sm);
+}
+
+.admin-card__title {
+  margin: 0;
+  font-size: var(--text-heading);
+  line-height: 24px;
+}
+
+.admin-page .pq-field + .pq-field {
+  margin-top: 0;
+}
+
+.admin-page .pq-field > label,
+.admin-page .pq-field > legend {
+  margin: 0;
+  padding: 0;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.admin-optional {
+  margin-left: var(--space-1);
+  font-weight: 500;
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+
+.admin-page textarea {
+  min-height: 120px;
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.admin-page textarea.admin-textarea--short {
+  min-height: 64px;
+}
+
+.admin-mono,
+.admin-page textarea.admin-code {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  tab-size: 4;
+}
+
+.admin-page textarea.admin-code {
+  min-height: 180px;
+  white-space: pre;
+  overflow-x: auto;
+}
+
+.admin-page select[hidden] {
+  display: none;
+}
+
+/* ─── Correct-answer picker (js/adminFormHelpers.js) ─── */
+.answer-picker {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+
+.answer-picker__hint,
+.answer-picker__note {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+
+.answer-picker__note.is-warning {
+  color: var(--coral);
+  font-weight: 600;
+}
+
+.answer-picker__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.answer-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
+  min-height: 34px;
+  padding: 0.3rem 0.75rem;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  text-align: left;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  cursor: pointer;
+  transition: background var(--duration-fast), border-color var(--duration-fast);
+}
+
+.answer-chip:hover {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+}
+
+.answer-chip.is-answer {
+  color: var(--on-brand);
+  background: var(--brand);
+  border-color: var(--brand);
+  font-weight: 600;
+}
+
+.answer-chip__tick {
+  font-family: var(--font-sans);
+}
+
+/* ─── Secondary topics as checkboxes (js/adminFormHelpers.js) ─── */
+.topic-fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.topic-fieldset > legend {
+  margin-bottom: var(--space-1) !important;
+}
+
+.topic-fieldset .pq-help {
+  margin: 0 0 var(--space-2);
+}
+
+.topic-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.topic-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0.35rem 0.75rem;
+  font-size: 14px;
+  font-weight: 500 !important;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  cursor: pointer;
+  user-select: none;
+}
+
+.topic-chip input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--brand);
+}
+
+.topic-chip:hover {
+  border-color: var(--brand);
+}
+
+.topic-chip:has(input:checked) {
+  background: var(--brand-soft);
+  border-color: var(--brand);
+  color: var(--fold-deep);
+  font-weight: 600 !important;
+}
+
+.topic-chip:has(input:disabled) {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.topic-chip:has(input:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.admin-grid {
+  display: grid;
+  gap: var(--space-4);
+}
+
+@media (min-width: 640px) {
+  .admin-grid {
+    grid-template-columns: 1fr 2fr;
+    align-items: start;
+  }
+}
+
+/* Author hint under a field label (js/pythonVersionNote.js). */
+.form-hint {
+  margin: 0;
+}
+
+/* Status lines: a confirmation, or an error in red. */
+.success-message,
+.admin-status {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--fold-deep);
+}
+
+.success-message:empty,
+.admin-status:empty {
+  display: none;
+}
+
+.success-message.is-error,
+.admin-status.is-error {
+  color: var(--error);
+}
+
+.admin-status {
+  margin-bottom: var(--space-4);
+}
+
+/* The form's buttons stay in reach at the bottom of a long form. */
+.admin-form__actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: 0 -8px 24px rgba(10, 14, 24, 0.08);
+}
+
+.admin-form__actions .success-message {
+  margin-right: auto;
+}
+
+/* Wrong-option misconception tags (js/distractorFields.js). */
+.distractor-fieldset {
+  margin: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  background: var(--surface-sunk);
+}
+
+.distractor-fieldset > legend {
+  padding: 0 var(--space-2);
+}
+
+.distractor-fields {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.distractor-row {
+  display: grid;
+  gap: var(--space-2);
+  padding-bottom: var(--space-4);
+  border-bottom: 1px solid var(--line);
+}
+
+.distractor-row:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.distractor-row select {
+  max-width: 100%;
+}
+
+/* The wrong option's text, as in the answer picker. */
+.distractor-option {
+  justify-self: start;
+  padding: 2px 8px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+}
+
+.distractor-row label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+/* Wide screens: misconception and feedback side by side. */
+@media (min-width: 900px) {
+  .distractor-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: var(--space-4);
+    row-gap: var(--space-1);
+  }
+
+  .distractor-row > .distractor-option {
+    grid-column: 1 / -1;
+    margin-bottom: var(--space-1);
+  }
+
+  .distractor-row > :nth-child(2) { grid-column: 1; grid-row: 2; }
+  .distractor-row > :nth-child(3) { grid-column: 1; grid-row: 3; }
+  .distractor-row > :nth-child(4) { grid-column: 2; grid-row: 2; }
+  .distractor-row > :nth-child(5) { grid-column: 2; grid-row: 3; }
+}
+
+.distractor-hint {
+  margin: 0;
+  color: var(--ink-muted);
+}
+
+.distractor-warning {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--sun);
+  background: var(--sun-soft);
+}
+
+/* ─── List toolbar ─── */
+.admin-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
+  padding: var(--space-4);
+}
+
+.admin-toolbar__group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+
+.admin-toolbar select {
+  width: auto;
+  min-width: 190px;
+  padding: 0.6rem 0.9rem;
+}
+
+.admin-toolbar input[type="text"] {
+  width: 280px;
+  max-width: 100%;
+  padding: 0.6rem 0.9rem;
+}
+
+.find-question__status {
+  flex-basis: 100%;
+}
+
+/* "Open" is a submit button, and the generic submit-button rule
+   (components.css) outranks .secondary-btn, which left it borderless. */
+.admin-toolbar .find-question button[type="submit"].secondary-btn {
+  color: var(--ink);
+  background: transparent;
+  border: 1px solid var(--line-strong);
+}
+
+.admin-toolbar .find-question button[type="submit"].secondary-btn:hover {
+  background: var(--brand-soft);
+  border-color: var(--focus);
+}
+
+/* "Clear filters": a text button. */
+.admin-linkbtn {
+  align-self: center;
+  padding: 0.4rem 0.2rem;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--fold-deep);
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.admin-linkbtn[hidden] {
+  display: none;
+}
+
+.find-question__status:empty {
+  display: none;
+}
+
+/* ─── Tables ─── */
+.admin-table-card {
+  padding: 0;
+  box-shadow: var(--shadow-sm);
+}
+
+/* The table scrolls inside its card on small screens instead of being
+   squeezed (or widening the whole page). */
+.admin-table-wrap {
+  /* Positioned, so it also clips absolutely positioned content such as the
+     visually hidden "Actions" header (.pq-sr-only); otherwise that widens
+     the whole page on a phone. */
+  position: relative;
+  overflow-x: auto;
+}
+
+.admin-table {
+  min-width: 760px;
+}
+
+.admin-table th,
+.admin-table td {
+  padding: var(--space-3);
+  vertical-align: top;
+  text-align: left;
+}
+
+.admin-table th {
+  background: var(--surface-sunk);
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.admin-table td {
+  vertical-align: middle;
+}
+
+.admin-table td {
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+}
+
+.admin-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.admin-table tbody tr:hover td {
+  background: var(--brand-soft);
+}
+
+.admin-table .question-id,
+.admin-table .question-code-line {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.admin-table .question-id {
+  color: var(--ink-muted);
+}
+
+.question-id-cell {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* Small icon button (copy id). */
+.admin-iconbtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--ink-muted);
+  background: none;
+  border: 1px solid transparent;
+  cursor: pointer;
+}
+
+.admin-iconbtn svg {
+  width: 15px;
+  height: 15px;
+}
+
+.admin-iconbtn:hover {
+  color: var(--brand);
+  border-color: var(--line);
+  background: var(--surface);
+}
+
+.admin-iconbtn.is-done {
+  color: var(--fold-deep);
+  border-color: var(--brand);
+}
+
+.admin-table .question-code-line {
+  display: inline-block;
+  max-width: 190px;
+  padding: 2px 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+  color: var(--ink);
+  background: var(--surface-sunk);
+  border: 1px solid var(--line);
+}
+
+.admin-table .question-code-line:empty {
+  display: none;
+}
+
+.admin-table .question-text {
+  min-width: 150px;
+  max-width: 200px;
+  font-size: 14px;
+  color: var(--ink-muted);
+}
+
+/* Users: initials avatar and name. */
+.admin-person {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.admin-person__name {
+  font-weight: 600;
+}
+
+.admin-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-disc);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--fold-deep);
+  background: var(--brand-soft);
+  border: 1px solid var(--line);
+}
+
+.admin-avatar.is-admin {
+  color: var(--on-brand);
+  background: var(--brand);
+  border-color: var(--brand);
+}
+
+.admin-muted-cell {
+  color: var(--ink-muted) !important;
+  font-size: 14px;
+}
+
+.admin-nowrap {
+  white-space: nowrap;
+}
+
+.admin-table td.admin-num,
+.admin-table th.admin-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-mail {
+  color: var(--fold-deep);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.admin-message {
+  max-width: 60ch;
+  white-space: pre-line;
+  line-height: 1.5;
+}
+
+/* Empty, error and loading rows. */
+.admin-empty {
+  padding: var(--space-6) var(--space-3);
+  text-align: center;
+  color: var(--ink-muted);
+}
+
+.admin-empty.is-error {
+  color: var(--coral);
+}
+
+.admin-topics {
+  display: grid;
+  gap: 2px;
+  min-width: 150px;
+}
+
+.admin-topics__secondary {
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+
+#contact-table td:nth-child(3) {
+  min-width: 280px;
+}
+
+.admin-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  white-space: nowrap;
+}
+
+.admin-actions .secondary-btn,
+.admin-actions .danger-btn {
+  min-height: 32px;
+  padding: 0.35rem 0.7rem;
+  font-size: 13px;
+}
+
+/* Difficulty badges: a dot per level (1 easy, 2 medium, 3 hard). */
+.admin-diff {
+  text-transform: capitalize;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.admin-diff::before {
+  content: "●○○";
+  letter-spacing: 1px;
+  font-size: 9px;
+}
+
+.admin-diff--medium::before {
+  content: "●●○";
+}
+
+.admin-diff--hard::before {
+  content: "●●●";
+}
+.admin-diff--easy {
+  background: var(--sun-soft);
+  color: var(--sun-ink);
+}
+
+.admin-diff--medium {
+  background: var(--brand-soft);
+  color: var(--fold-deep);
+}
+
+.admin-diff--hard {
+  background: var(--coral-soft);
+  color: var(--coral);
+}
+
+.admin-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--line);
+}
+
+.admin-pager__label {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+/* ─── Edit panel (Manage Questions) ───
+   Opens over the list from the right; full screen on phones. */
+.admin-panel-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1400;
+  background: rgba(10, 14, 24, 0.5);
+}
+
+.admin-panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1450;
+  width: min(760px, 100%);
+  display: flex;
+  flex-direction: column;
+  background: var(--ground);
+  border-left: 1px solid var(--line);
+  box-shadow: -12px 0 40px rgba(10, 14, 24, 0.25);
+  overflow-y: auto;
+}
+
+.admin-panel-backdrop[hidden],
+.admin-panel[hidden] {
+  display: none;
+}
+
+body.admin-panel-open {
+  overflow: hidden;
+}
+
+.admin-panel__head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-5);
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+
+.admin-panel__head h2 {
+  margin: 0;
+  font-size: var(--text-heading);
+  line-height: 24px;
+}
+
+.edit-question-id {
+  margin: var(--space-1) 0 0;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--ink-muted);
+  overflow-wrap: anywhere;
+}
+
+/* The panel's close button is always shown (unlike the drawer's). */
+.admin-panel__close {
+  display: inline-flex !important;
+}
+
+.admin-panel__body {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-5);
+}
+
+.admin-panel__actions {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  margin: 0 calc(-1 * var(--space-5)) calc(-1 * var(--space-5));
+  padding: var(--space-4) var(--space-5);
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+
+.admin-panel__actions .success-message {
+  margin-right: auto;
+}
+
+@media (max-width: 640px) {
+  .admin-main {
+    padding: var(--space-5) var(--space-4) var(--space-7);
+  }
+
+  .admin-card {
+    padding: var(--space-4);
+  }
+
+  .admin-toolbar,
+  .admin-toolbar__group,
+  .admin-toolbar .pq-field {
+    width: 100%;
+  }
+
+  .admin-toolbar select,
+  .admin-toolbar input[type="text"] {
+    width: 100%;
+    min-width: 0;
+  }
+}
