@@ -35,6 +35,12 @@ git clone https://github.com/HaykuhiMk/PyQuiz.git
 cd PyQuiz
 ```
 
+Don't clone into an iCloud-synced folder (on macOS, Desktop and Documents
+when "Desktop & Documents Folders" is on): iCloud creates "… 2.js" duplicates
+of files and corrupts MongoDB data files. Keep the local MongoDB outside the
+repo too; `backend/scripts/start-mongo.sh` uses `~/mongodb/bin/mongod` and
+`~/mongodb/data` (override with `MONGO_BIN` and `MONGO_DATA_DIR`).
+
 2. Install dependencies:
 
 ```bash
