@@ -1,4 +1,5 @@
-# Local MongoDB data directory (used by backend/scripts/start-mongo.sh)
+# Old in-repo MongoDB data directory (start-mongo.sh now uses ~/mongodb/data);
+# kept ignored so a leftover copy is never committed
 .mongo-data/
 
 # OS metadata

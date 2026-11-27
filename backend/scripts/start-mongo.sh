@@ -1,15 +1,19 @@
 #!/bin/bash
 set -euo pipefail
 
-ROOT_DIR="$(cd "$(dirname "$0")/../.." && pwd)"
-DATA_DIR="$ROOT_DIR/.mongo-data"
-MONGO_BIN="${MONGO_BIN:-/tmp/mongodb/bin/mongod}"
+# Starts a local MongoDB for development. Both paths live outside the repo
+# (an iCloud-synced repo folder corrupts MongoDB data); override with
+# MONGO_BIN and MONGO_DATA_DIR.
+MONGO_HOME="$HOME/mongodb"
+MONGO_BIN="${MONGO_BIN:-$MONGO_HOME/bin/mongod}"
+DATA_DIR="${MONGO_DATA_DIR:-$MONGO_HOME/data}"
 
 if [ ! -x "$MONGO_BIN" ]; then
   echo "MongoDB binary not found at $MONGO_BIN"
-  echo "Download it with:"
-  echo "  curl -fsSL https://fastdl.mongodb.org/osx/mongodb-macos-x86_64-7.0.15.tgz -o /tmp/mongo.tgz"
-  echo "  tar -xzf /tmp/mongo.tgz -C /tmp && mv /tmp/mongodb-macos-x86_64-7.0.15 /tmp/mongodb"
+  echo "Download it into ~/mongodb with:"
+  echo "  curl -fsSL https://fastdl.mongodb.org/osx/mongodb-macos-x86_64-7.0.15.tgz -o ~/mongo.tgz"
+  echo "  tar -xzf ~/mongo.tgz -C ~ && mv ~/mongodb-macos-x86_64-7.0.15 ~/mongodb && rm ~/mongo.tgz"
+  echo "(or set MONGO_BIN to an existing mongod)"
   exit 1
 fi
 
@@ -21,4 +25,4 @@ mkdir -p "$DATA_DIR"
   --logpath "$DATA_DIR/mongod.log" \
   --fork
 
-echo "MongoDB started on mongodb://127.0.0.1:27017/pyquiz"
+echo "MongoDB started on mongodb://127.0.0.1:27017/pyquiz (data in $DATA_DIR)"
