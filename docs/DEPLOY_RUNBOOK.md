@@ -289,140 +289,274 @@ The backup from section 2 is the archive of the old database. To return to it:
    Check it with the backup-check counts from section 2, now against `$PYQUIZ_URI` (146, 60, 247).
 4. **Redeploy the old code**: commit `9b0d8b4` plus `~/pyquiz-backups/pyquiz-server-changes.patch`.
 
-## 9. Putting v2.1 on the server
+## 9. Putting the new code on the server
 
 The production **database** is done: converted, emails lowercased, content fixes applied, READY TO
-REOPEN, with a final backup. This section puts the **code**, tag `v2.1` (the merge of
-`fix/real-data-audit` into `main`), on the server and starts it.
+REOPEN, with a final backup. This section puts the **code**, the current `main`, on the server and
+starts it. It is written for this server, as checked read-only on 2026-11-30:
 
-> **The server's processes run under another user (`john`).** How v2.1 is started and kept running
-> (systemd, pm2, a screen session, …), under which user, and who may restart it must be **agreed
-> with the server owner** first: `TODO(author)`. The commands below show *what* has to run, not
-> how the server owner prefers to run it.
+- **nginx** (`/etc/nginx/sites-available/pyquiz.conf`) terminates HTTPS:
+  `api-pyquiz.picsartacademy.am` → `127.0.0.1:7498` (backend) and `pyquiz.picsartacademy.am` →
+  `127.0.0.1:7499` (frontend). Its location blocks set `Host`, `Upgrade` and `Connection`, but not
+  `X-Forwarded-For`, `X-Real-IP` or `X-Forwarded-Proto`.
+- **ufw** allows only SSH and "Nginx Full" from outside. Ports 7498/7499 are not listening now.
+- **pm2**, as user **`haykuhi`**: PyQuiz ran as the process `pyquiz-backend`. There is no pm2 log
+  of a frontend process. **Other projects share this pm2**, so every pm2 command below names its
+  process. Never run `pm2 stop all`, `pm2 restart all`, `pm2 delete all`, `pm2 reload all`,
+  `pm2 kill` or `pm2 update` (it restarts every process).
+- **Node.js 22.22.0** and **MongoDB 8.0.11** with authorization enabled.
 
-### 9.1 Get v2.1 onto the server
+> **Before you start:**
+> - **What gets deployed:** `main` at the moment of the clone. If the dependency updates
+>   (`chore/deps-audit-fix`) and the nodemailer upgrade (`chore/nodemailer-upgrade`) should be part
+>   of it, merge and push them first: `TODO(author)`.
+> - **Node 22:** the code was tested on Node 20.11 and 24.22, not on 22. `TODO(author)`: run the
+>   backend tests and the e2e suite on Node 22 locally first, or accept that gap.
+> - Work as `haykuhi` (`whoami`), in a terminal on the server. Commands that need root have `sudo`.
 
-1. **From the Mac, push `main` and the tag** (Claude Code didn't push):
-   `git push origin main && git push origin v2.1`.
-2. **On the server, in the app's directory** (`TODO(author)`: path):
-   - **Keep the old server changes.** The server's checkout has 11 uncommitted modified files on
-     top of `9b0d8b4`, and the checkout would refuse to overwrite them. They're already saved in
-     `~/pyquiz-backups/pyquiz-server-changes.patch` on the Mac. On the server, set them aside too:
+### 9.1 Back up the old installation, clone fresh
 
-     ```bash
-     git status --short                                   # the 11 modified files
-     git stash push -m "pre-v2.1 server changes (9b0d8b4 + patch)"
-     ```
+1. **Record the old pm2 process, then remove it.** It points into `/var/www/PyQuiz`, which is about
+   to become the new code, and its name is needed for the new backend:
 
-   - **Keep the existing `.env` files.** They are untracked (and ignored in v2), so the checkout
-     leaves them in place. Copy them aside anyway: `cp backend/.env ~/env-backend-pre-v2.1`.
-   - **Check out v2.1:**
+   ```bash
+   pm2 list                                        # note every process; only PyQuiz's change
+   pm2 describe pyquiz-backend > ~/pm2-pyquiz-backend-old-2026-11.txt
+   # Look up "script path", "exec cwd" and "interpreter args" in that file (for 9.6).
+   pm2 delete pyquiz-backend                       # only this name, never "all"
+   ```
 
-     ```bash
-     git fetch origin --tags
-     git checkout v2.1            # a detached HEAD at the tag, which is fine for a deployment
-     git log -1 --oneline         # 2a7d11a Merge branch 'fix/real-data-audit': …
-     ```
+   If `pm2 describe` says the process doesn't exist, there's nothing to delete. Skip both commands.
+2. **Keep the server changes.** The Mac already has them in
+   `~/pyquiz-backups/pyquiz-server-changes.patch` (11 modified files on top of `9b0d8b4`). Keep it.
+   The renamed folder below keeps them as well, untouched. Nothing is stashed or reset.
+3. **Copy the old `.env` files aside:**
 
-### 9.2 Environment variables
+   ```bash
+   install -d -m 700 ~/pyquiz-env-old-2026-11
+   cp -p /var/www/PyQuiz/backend/.env  ~/pyquiz-env-old-2026-11/backend.env
+   cp -p /var/www/PyQuiz/frontend/.env ~/pyquiz-env-old-2026-11/frontend.env  # if it exists
+   chmod 600 ~/pyquiz-env-old-2026-11/*
+   ```
 
-v2 reads `backend/.env` and `frontend/.env` (dotenv; each app reads the file in its own directory).
-The names below come from `backend/env.example` and `frontend/.env.example`. **Generate new secrets
-on the server** (e.g. `openssl rand -hex 32`); never paste them into a chat, a ticket or the
-repository.
+4. **Rename the old folder and clone `main` fresh:**
 
-**Backend (`backend/.env`):**
+   ```bash
+   ls -ld /var/www /var/www/PyQuiz                 # who owns them
+   git -C /var/www/PyQuiz remote get-url origin    # the URL to clone from
+   sudo mv /var/www/PyQuiz /var/www/PyQuiz-old-2026-11
+   sudo install -d -o haykuhi -g "$(id -gn haykuhi)" /var/www/PyQuiz
+   git clone <the origin URL> /var/www/PyQuiz
+   cd /var/www/PyQuiz
+   git checkout main
+   git log -1 --oneline                            # write this commit down
+   ```
 
-| Variable | Value |
-|---|---|
-| `NODE_ENV` | `production`. **Required:** secure `__Host-` cookies, JSON logs, `/api-docs` off, `/metrics` protected. `npm run prod` sets it too. |
-| `PORT` | The port the reverse proxy forwards to (keep the old site's value). |
-| `MONGODB_URI` | **New: it contains the new database password.** `mongodb://<user>:<new password>@<host>:<port>/pyquiz?authSource=admin`, plus `&directConnection=true` if the server connects to a single member of a replica set by its address (`TODO(author)`: check against the server's MongoDB setup). The old name `MONGO_URI` still works, with a warning; rename it. |
-| `JWT_SECRET` | **New.** A new random secret. Every existing login ends, which already happens because v2 uses new cookie names. |
-| `DAILY_CHALLENGE_SEED_SECRET` | **New, required** for the Daily Challenge. A random secret, different from `JWT_SECRET`. |
-| `EMAIL_USER` | The Gmail address password-reset and contact mails are sent from (keep it). |
-| `EMAIL_PASS` | **New:** the new Gmail **app password** for `EMAIL_USER`. |
-| `CLIENT_URI` | The frontend's origin, e.g. `https://pyquiz.example` (`TODO(author)`: the real one, keep the old value). In production it is the **only** origin the API accepts (CORS), and the base of password-reset links. |
-| `API_URI` | The API's public URL, `https://api-pyquiz.picsartacademy.am` (keep it). |
-| `TRUST_PROXY` | `1`: exactly one reverse proxy (nginx) in front. Never `true`. |
-| `METRICS_TOKEN` | **New**, optional. A random token for `GET /metrics`; without it, `/metrics` returns 404 in production. |
-| `ENABLE_API_DOCS` | Leave unset, so `/api-docs` stays off in production. |
-| `REDIS_URL` | Leave unset; not used in production. |
-| `LOG_LEVEL` | Optional (`info` by default). |
-| `BENCHMARK_DISABLE_RATE_LIMITS` | **Never set** on the server (it's ignored in production anyway). |
+   If `haykuhi` can already write to `/var/www`, the `mv` and `install` work without `sudo`.
+5. **Copy the old `.env` files into the new checkout** (rewritten in 9.2):
 
-**Frontend (`frontend/.env`):**
+   ```bash
+   cp -p ~/pyquiz-env-old-2026-11/backend.env  /var/www/PyQuiz/backend/.env
+   cp -p ~/pyquiz-env-old-2026-11/frontend.env /var/www/PyQuiz/frontend/.env  # if it existed
+   chmod 600 /var/www/PyQuiz/backend/.env /var/www/PyQuiz/frontend/.env
+   ```
 
-| Variable | Value |
-|---|---|
-| `NODE_ENV` | `production` |
-| `PORT` | The port the reverse proxy forwards the site to (keep the old site's value). |
-| `PRODUCTION_API_URL` | Leave unset: it defaults to `https://api-pyquiz.picsartacademy.am`. Set it only if the API moves. |
-| `API_URL` | Not used in production (only when the page is opened on `localhost`). |
+### 9.2 Rewrite both `.env` files
 
+Each app reads the `.env` file in its **own directory** (dotenv, from the current directory). That
+is why 9.4 starts each app with `--cwd`. List the old names first, without their values:
+`cut -d= -f1 backend/.env` and `cut -d= -f1 frontend/.env`. Then edit each file (`nano`) until it
+holds **exactly** the names below. Remove every other name, including the old `MONGO_URI` and
+`API_URI` in the frontend file.
+
+**Generate new secrets on the server** (`openssl rand -hex 32`). Never paste them into a chat, a
+ticket or the repository.
+
+**`/var/www/PyQuiz/backend/.env`:**
+
+| Variable | Value | Where it comes from |
+|---|---|---|
+| `NODE_ENV` | `production` | Fixed. The build already assumes it. Keeping it here too makes it explicit. |
+| `PORT` | `7498` | nginx's upstream for `api-pyquiz.picsartacademy.am`. |
+| `MONGODB_URI` | `mongodb://<user>:<password>@<host>:<port>/pyquiz?authSource=admin` | **Renamed** from the old `MONGO_URI` (delete that line). MongoDB 8.0.11 has authorization on, so the user and password are required: the database user and its **new** password. `<host>:<port>`: `TODO(author)`, check `net.bindIp`/`net.port` in `/etc/mongod.conf` (normally `127.0.0.1:27017`). |
+| `JWT_SECRET` | new random value | `openssl rand -hex 32`. Every existing login ends, as it does anyway with v2's new cookie names. |
+| `DAILY_CHALLENGE_SEED_SECRET` | new random value | `openssl rand -hex 32`, different from `JWT_SECRET`. **Required** for the Daily Challenge. |
+| `EMAIL_USER` | the Gmail address | Keep the old file's value. Password-reset and contact mails are sent from it. |
+| `EMAIL_PASS` | new Gmail **app password** | Create it in that Google account (Security → App passwords). |
+| `CLIENT_URI` | `https://pyquiz.picsartacademy.am` | nginx's frontend `server_name`. In production it is the **only** origin the API accepts (CORS), and the base of password-reset links. |
+| `API_URI` | `https://api-pyquiz.picsartacademy.am` | nginx's API `server_name`. |
+| `TRUST_PROXY` | `1` | Exactly one reverse proxy (nginx) in front. **Never `true`.** With `1`, `req.ip` is the address nginx adds to `X-Forwarded-For` (9.3). |
+| `METRICS_TOKEN` | new random value (optional) | `openssl rand -hex 32`. Without it, `/metrics` returns 404 in production. |
+| `LOG_LEVEL` | `info` (optional) | The default. |
+
+Leave out `ENABLE_API_DOCS` (so `/api-docs` stays off), `REDIS_URL` (not used in production) and
+`BENCHMARK_DISABLE_RATE_LIMITS` (never on a server).
+
+**`/var/www/PyQuiz/frontend/.env`:**
+
+| Variable | Value | Where it comes from |
+|---|---|---|
+| `NODE_ENV` | `production` | Fixed. Turns on HSTS and `upgrade-insecure-requests` in the frontend's security headers. |
+| `PORT` | `7499` | nginx's upstream for `pyquiz.picsartacademy.am`. |
+
+Leave out `PRODUCTION_API_URL`: it defaults to `https://api-pyquiz.picsartacademy.am`. Also leave
+out `API_URL` (and the old `API_URI`), which are only used when the page is opened on `localhost`.
 The old server's `config.js` hard-coded the API address. v2 serves `/js/config.js` from
 `frontend/app.js` instead, so there's nothing to edit in the code.
 
-### 9.3 Install, build, start
+**Binding to 127.0.0.1:** neither app has a setting for the listen address yet. Both call
+`app.listen(PORT)`, which listens on all interfaces, as the old server's `app.listen(PORT, '0.0.0.0')`
+did. Until a `HOST` setting is added (`TODO(author)`: decide), **ufw is what keeps 7498/7499
+private**. 9.5 checks it.
 
-Node.js 20 (v2.1 was tested with 20.11; `TODO(author)`: check `node --version` on the server).
+### 9.3 nginx: forward the client's address
+
+1. **Back up the config**, outside nginx's config folders:
+
+   ```bash
+   sudo cp -p /etc/nginx/sites-available/pyquiz.conf ~/pyquiz.conf.bak-2026-11
+   ls -l /etc/nginx/sites-enabled/ | grep pyquiz     # the enabled link points to this file
+   ```
+
+2. **Add three lines to both `location` blocks** (`sudo nano /etc/nginx/sites-available/pyquiz.conf`),
+   next to the existing `proxy_set_header Host …` lines:
+
+   ```nginx
+   proxy_set_header X-Real-IP $remote_addr;
+   proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+   proxy_set_header X-Forwarded-Proto $scheme;
+   ```
+
+   `$proxy_add_x_forwarded_for` appends the address nginx sees to whatever `X-Forwarded-For` the
+   client sent. With `TRUST_PROXY=1`, Express uses only that **last** entry, so a client can't spoof
+   its address.
+3. **Test, then reload** (a reload keeps open connections; never restart on a failed test):
+
+   ```bash
+   sudo nginx -t                   # must say "syntax is ok" and "test is successful"
+   sudo systemctl reload nginx
+   ```
+
+> If the DNS for these hosts goes through a proxy or CDN in front of nginx (e.g. Cloudflare),
+> `$remote_addr` is that proxy and `TRUST_PROXY=1` is wrong. The access log in 9.5 shows it: its
+> first field must be real visitors' addresses.
+
+### 9.4 Install, build, start under pm2 (as `haykuhi`)
 
 ```bash
-cd backend
-npm ci                 # clean install from package-lock.json
-npm run build          # webpack -> dist/server.js; about 10 "Module not found" warnings for
-                       # optional MongoDB packages are expected and harmless
-npm run prod           # NODE_ENV=production node dist/server.js  (reads backend/.env)
-
-cd ../frontend
+node --version                  # v22.22.0
+cd /var/www/PyQuiz/backend
+npm ci                          # clean install from package-lock.json
+npm run build                   # webpack -> dist/server.js; about 10 "Module not found" warnings
+                                # for optional MongoDB packages are expected and harmless
+cd /var/www/PyQuiz/frontend
 npm ci
-NODE_ENV=production npm start      # node app.js (reads frontend/.env)
+
+pm2 start /var/www/PyQuiz/backend/dist/server.js --name pyquiz-backend  --cwd /var/www/PyQuiz/backend
+pm2 start /var/www/PyQuiz/frontend/app.js        --name pyquiz-frontend --cwd /var/www/PyQuiz/frontend
+pm2 list                        # both "online"; every other project as before
+pm2 logs pyquiz-backend --lines 30 --nostream    # "Connected to MongoDB", no errors
+pm2 logs pyquiz-frontend --lines 10 --nostream   # "Server running on port 7499"
 ```
 
-Run both under the agreed process manager and user, so they restart on failure and on reboot.
-Nothing in the database needs to be done at startup: the indexes already exist (the runbook built
-them), so the app's index build at startup finds them all present and changes nothing.
+Nothing in the database needs doing at startup. The indexes already exist (the runbook built them),
+so the app's index build at startup finds them all present and changes nothing.
 
-**Checked locally on 2026-10-01:** the `v2.1` bundle (`npm run build`, then `node dist/server.js`
-with `NODE_ENV=production`) starts and answers `/readyz` and the API, `/api-docs` returns 404, and
-`/metrics` without a token returns 404.
+**Keep them running after a reboot:**
 
-### 9.4 Smoke test on the live site
+```bash
+pm2 save                        # saves the current list (every project of haykuhi's pm2)
+systemctl is-enabled pm2-haykuhi    # "enabled": done
+```
 
-1. **Health:** `curl -s https://api-pyquiz.picsartacademy.am/readyz` gives `{"ready":true,"dbState":1}`.
-2. **About:** shows **145** questions and **16** topics.
-3. **Guest:** a Classic quiz. Answer a question; Next stays disabled until the question is resolved.
-4. **Log in** with a real account. Expect a one-time re-login: the cookies and `JWT_SECRET` are new.
-   Then play a Blitz and a Survival quiz.
-5. **Study:** filter by **Classes & Objects** and by **Scope & Namespaces** (production-only topics).
-   Line breaks show in explanations.
-6. **Daily Challenge:** complete it; the result shows, with bonus points for each correct answer.
-7. **Dashboard:** points, rank, accuracy and topic mastery show without `undefined`/`NaN`.
-8. **Leaderboard:** shows the top 50 users.
-9. **Password reset:** request a reset for your own account. The email arrives (this proves the new
-   Gmail app password) and the link opens on `CLIENT_URI`.
-10. **Admin panel:**
-    - log in; open **Questions**, filter **Inheritance & MRO**;
-    - use **Find by id** on `67e2f3bff5addb214fc6a82d` (18 options, all different); it opens in a
-      side panel;
-    - open **Users**, check paging, and **Messages**.
-11. **Security:** `curl -s -o /dev/null -w "%{http_code}" https://api-pyquiz.picsartacademy.am/api-docs` gives
-    `404`, and `/metrics` without `Authorization: Bearer <METRICS_TOKEN>` gives `401`, or `404` if
-    no token is set.
-12. **Logs:** the backend log shows no errors during all of this.
+If it isn't enabled, run `pm2 startup systemd -u haykuhi --hp "$HOME"`. It prints one
+`sudo env PATH=… pm2 startup …` command: run that command, then `pm2 save` again. Check with
+`systemctl is-enabled pm2-haykuhi`.
 
-### 9.5 If v2.1 has to be rolled back
+### 9.5 Smoke test on the live site
+
+1. **Health, through the public URLs:**
+
+   ```bash
+   curl -s https://api-pyquiz.picsartacademy.am/healthz   # {"status":"ok","uptimeSeconds":…}
+   curl -s https://api-pyquiz.picsartacademy.am/readyz    # {"ready":true,"dbState":1}
+   curl -s -o /dev/null -w "%{http_code}\n" https://pyquiz.picsartacademy.am/   # 200
+   ```
+
+2. **Log in** at `https://pyquiz.picsartacademy.am` with a real account. Expect a one-time
+   re-login, because the cookies and `JWT_SECRET` are new.
+3. **Answer a quiz question:** start a Classic quiz and answer one question. The answer is marked
+   and Next becomes active.
+4. **`req.ip` is the real client address:**
+   - the request log has no `req.ip` field: its `remoteAddress` is the connection from nginx and
+     stays `127.0.0.1`, which is expected;
+   - what Express uses as `req.ip` with `TRUST_PROXY=1` is the **last** address in the logged
+     `x-forwarded-for` header, which nginx sets.
+
+   Compare it with your address as nginx saw it:
+
+   ```bash
+   sudo tail -n 5 /var/log/nginx/access.log    # first field: your address (step 3's requests)
+   pm2 logs pyquiz-backend --lines 50 --nostream | grep -o '"x-forwarded-for":"[^"]*"' | tail -n 3
+   ```
+
+   The last address in `x-forwarded-for` must be **your** address from the access log, **not**
+   `127.0.0.1`. If the header is missing, the nginx step didn't take effect: check `nginx -t` and
+   the reload.
+5. **The app ports stay private.** On the server, `ss -tlnp | grep -E ':(7498|7499)'` shows both
+   listening. **From the Mac**, both of these must time out (ufw):
+   `curl --max-time 5 http://<server address>:7498/healthz` and
+   `curl --max-time 5 http://<server address>:7499/`.
+6. **Further checks** (from the v2.1 plan):
+   - **About** shows **145** questions and **16** topics.
+   - **Study:** filter by **Classes & Objects** and **Scope & Namespaces**; line breaks show in
+     explanations.
+   - **Daily Challenge:** complete it; the result shows bonus points for each correct answer.
+   - **Dashboard:** points, rank, accuracy and topic mastery show without `undefined`/`NaN`.
+   - **Leaderboard:** shows the top 50 users.
+   - **Password reset:** request one for your own account. The email arrives (this proves the new
+     Gmail app password) and the link opens on `https://pyquiz.picsartacademy.am`.
+   - **Admin panel:**
+     - log in;
+     - open **Questions** and use **Find by id** on `67e2f3bff5addb214fc6a82d` (18 options);
+     - open **Users** and **Messages**.
+   - **Security:**
+     - `https://api-pyquiz.picsartacademy.am/api-docs` gives `404`;
+     - `/metrics` without `Authorization: Bearer <METRICS_TOKEN>` gives `401`, or `404` with no
+       token set.
+7. **Logs:** `pm2 logs pyquiz-backend --lines 100 --nostream` shows no errors from all of this.
+
+### 9.6 Rollback
 
 The old code (`9b0d8b4` + the server patch) **cannot** run on the converted database. Rolling back
-the code means rolling back the data as well:
-1. Stop v2.1.
-2. Restore the **pre-conversion** backup (`~/pyquiz-backups/pyquiz-before-conversion.gz`) as in
-   section 8.
-3. `git checkout 9b0d8b4 && git stash pop` (the stash from 9.1).
-4. Start the old app as before.
+the code means rolling back the data as well, and everything since the conversion is lost: the
+content fixes, and any new users or answers. Prefer fixing forward.
 
-Everything since the conversion (the content fixes, and any new users or answers) would be lost,
-so prefer fixing forward.
+1. **Stop and remove the new processes**, by name only:
+
+   ```bash
+   pm2 stop pyquiz-backend pyquiz-frontend
+   pm2 delete pyquiz-backend pyquiz-frontend
+   ```
+
+2. **Return to the old folder**, keeping the new one for inspection:
+
+   ```bash
+   sudo mv /var/www/PyQuiz /var/www/PyQuiz-new-failed-2026-11
+   sudo mv /var/www/PyQuiz-old-2026-11 /var/www/PyQuiz
+   ```
+
+   The old folder still has its own `.env` files and the 11 modified files.
+3. **Restore the pre-conversion backup** (`~/pyquiz-backups/pyquiz-before-conversion.gz`, on the
+   Mac) as in section 8.
+4. **Start the old backend** as it ran before. Use the "script path", "exec cwd" and "interpreter
+   args" saved in `~/pm2-pyquiz-backend-old-2026-11.txt` in 9.1:
+   `pm2 start <script path> --name pyquiz-backend --cwd <exec cwd>`. How the old frontend on port
+   7499 was run isn't known (there's no pm2 log for it): `TODO(author)`.
+5. `pm2 save`, then check the site.
+
+The nginx headers from 9.3 can stay; the old code ignores them. To undo them anyway, copy
+`~/pyquiz.conf.bak-2026-11` back, then run `sudo nginx -t` and `sudo systemctl reload nginx`.
 
 ## Afterwards
 
