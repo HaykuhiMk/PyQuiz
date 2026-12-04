@@ -49,6 +49,10 @@ jobs:
       # script may take before it is killed (60 s by default; the --apply run
       # did not finish in 60 s on CI's MongoDB 8.0).
       MIGRATION_SCRIPT_TIMEOUT_MS: 240000
+      # DIAGNOSTIC (CI only): scripts/productionMigration.js logs each index
+      # step 10 builds and, if nothing happens for 30 s, prints the server's
+      # in-progress index builds and exits with code 3.
+      PYQUIZ_MIGRATION_TRACE_INDEXES: 30000
     defaults:
       run:
         working-directory: backend

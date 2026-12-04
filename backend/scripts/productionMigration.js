@@ -42,6 +42,9 @@
 // - Native-driver writes; Mongoose is connected with autoIndex/autoCreate
 //   off, so nothing is built or created as a side effect. Indexes are built
 //   only by step 10, explicitly.
+// - PYQUIZ_MIGRATION_TRACE_INDEXES (the only environment variable read) is a
+//   CI diagnostic for step 10; never set it on production. See "index build
+//   trace" below.
 // - Prints counts and ids only, never usernames, emails or other personal data.
 //
 // Exit codes on --apply: 0 migrated and ready to reopen; 2 migrated, but not
@@ -454,11 +457,127 @@ const steps = [
     },
     async apply(db) {
       const missing = await this.missing(db);
-      for (const Model of this.models()) await Model.createIndexes();
+      const traceLimitMs = indexTraceLimitMs();
+      for (const Model of this.models()) {
+        if (traceLimitMs) await createIndexesTraced(Model, db, traceLimitMs);
+        else await Model.createIndexes();
+      }
       return missing.length;
     },
   },
 ];
+
+// ------------------------------------------------------- index build trace
+//
+// DIAGNOSTIC ONLY (CI, MongoDB 8.0: step 10 never returned). Off unless
+// PYQUIZ_MIGRATION_TRACE_INDEXES is set to a time limit in ms; never set it
+// on production. When on, step 10 builds the indexes exactly as it does
+// without it (Model.createIndexes()), and only listens to Mongoose's
+// per-index 'index-single-start' / 'index-single-done' events to log each
+// index's start, finish or failure (error code only, no message: a
+// duplicate-key message would quote a value). If one index takes longer
+// than the limit, it prints the server's in-progress index operations and
+// the collection's indexes, then exits with code 3, so the hang shows which
+// index it is and whether the server is still building it.
+
+function indexTraceLimitMs() {
+  const ms = Number(process.env.PYQUIZ_MIGRATION_TRACE_INDEXES);
+  return Number.isFinite(ms) && ms > 0 ? ms : 0;
+}
+
+const trace = (line) => log(`  [trace ${new Date().toISOString()}] ${line}`);
+
+// Resolves with the promise's value, or with `fallback` after `ms`.
+function within(promise, ms, fallback) {
+  let timer;
+  return Promise.race([
+    promise.finally(() => clearTimeout(timer)),
+    new Promise((resolve) => {
+      timer = setTimeout(() => resolve(fallback), ms);
+    }),
+  ]);
+}
+
+async function reportStuckIndex(db, collectionName, fields, limitMs) {
+  const label = typeof fields === 'string' ? fields : JSON.stringify(fields);
+  trace(`TIMEOUT: ${collectionName} ${label}: nothing happened for ${limitMs} ms`);
+  const ping = await within(db.admin().command({ ping: 1 }).then(() => 'ok', (e) => `error ${e.codeName || e.name}`), 5000, 'no reply in 5 s');
+  trace(`server ping: ${ping}`);
+  const ops = await within(
+    db.admin().command({ currentOp: 1, $all: true }).then((r) => r.inprog, (e) => `currentOp error ${e.codeName || e.name}`),
+    5000,
+    'currentOp: no reply in 5 s'
+  );
+  if (Array.isArray(ops)) {
+    // Index builds and createIndexes commands only; selected fields, no
+    // client addresses.
+    const builds = ops.filter((op) => (op.command && op.command.createIndexes) || /index ?build/i.test(`${op.desc || ''} ${op.msg || ''}`));
+    trace(`in-progress index operations: ${builds.length}`);
+    for (const op of builds) {
+      trace(`  ${JSON.stringify({
+        opid: op.opid,
+        desc: op.desc,
+        ns: op.ns,
+        active: op.active,
+        secs_running: op.secs_running,
+        msg: op.msg,
+        progress: op.progress,
+        waitingForLock: op.waitingForLock,
+        lockStats: op.waitingForLock ? op.lockStats : undefined,
+        indexes: op.command && op.command.indexes && op.command.indexes.map((i) => ({ key: i.key, name: i.name, unique: i.unique, sparse: i.sparse })),
+      })}`);
+    }
+  } else {
+    trace(String(ops));
+  }
+  const have = await within(
+    db.collection(collectionName).indexes().then((list) => list.map((i) => i.name).join(', '), (e) => `error ${e.codeName || e.name}`),
+    5000,
+    'no reply in 5 s'
+  );
+  trace(`${collectionName} indexes now: ${have}`);
+  trace('exiting with code 3 (trace time limit)');
+  process.exit(3);
+}
+
+async function createIndexesTraced(Model, db, limitMs) {
+  const collectionName = Model.collection.collectionName;
+  // One watchdog, re-armed at every event: it also catches a hang before the
+  // first index starts or between two indexes.
+  let timer = null;
+  let startedAt = 0;
+  const arm = (what) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => reportStuckIndex(db, collectionName, what, limitMs), limitMs);
+  };
+  const onStart = (fields) => {
+    startedAt = Date.now();
+    trace(`${collectionName} ${JSON.stringify(fields)}: start`);
+    arm(fields);
+  };
+  const onDone = (err, fields, options, name) => {
+    const opts = JSON.stringify({ unique: options && options.unique, sparse: options && options.sparse });
+    const outcome = err ? `FAILED (${err.codeName || err.name}, code ${err.code})` : `done as ${name}`;
+    trace(`${collectionName} ${JSON.stringify(fields)} ${opts}: ${outcome} after ${Date.now() - startedAt} ms`);
+    arm(`(waiting after ${JSON.stringify(fields)})`);
+  };
+  Model.on('index-single-start', onStart);
+  Model.on('index-single-done', onDone);
+  const t0 = Date.now();
+  trace(`${Model.modelName} (${collectionName}): createIndexes start, ${Model.schema.indexes().length} index(es)`);
+  arm('(before the first index)');
+  try {
+    await Model.createIndexes();
+    trace(`${Model.modelName}: createIndexes returned after ${Date.now() - t0} ms`);
+  } catch (error) {
+    trace(`${Model.modelName}: createIndexes threw (${error.codeName || error.name}, code ${error.code}) after ${Date.now() - t0} ms`);
+    throw error;
+  } finally {
+    clearTimeout(timer);
+    Model.off('index-single-start', onStart);
+    Model.off('index-single-done', onDone);
+  }
+}
 
 // ------------------------------------------------------------------- verify
 

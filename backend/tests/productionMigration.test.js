@@ -25,13 +25,24 @@ beforeAll(async () => {
 
 // The script writes natively to collections no model in this process
 // registers, so clearDatabase() (registered models only) isn't enough.
+// A time limit on the drop: after a killed child it can block behind the
+// child's unfinished index build (CI, MongoDB 8.0). Failing here is better
+// than hanging the hook.
 afterEach(async () => {
-  await mongoose.connection.db.dropDatabase();
-});
+  let timer;
+  await Promise.race([
+    mongoose.connection.db.dropDatabase().finally(() => clearTimeout(timer)),
+    new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error('dropDatabase did not finish within 20 s')), 20000);
+    }),
+  ]);
+}, 30000);
 
+// Always closes the connection and stops the memory server, even after a
+// killed child, so Jest exits.
 afterAll(async () => {
-  await db.closeDatabase();
-});
+  await db.forceCloseDatabase();
+}, 60000);
 
 const uri = () => {
   const { host, port, name } = mongoose.connection;
@@ -44,10 +55,10 @@ const SCRIPT_TIMEOUT_MS = Number(process.env.MIGRATION_SCRIPT_TIMEOUT_MS) || 600
 // The longest test runs the script three times.
 const LONG_TEST_TIMEOUT_MS = 3 * SCRIPT_TIMEOUT_MS + 30000;
 
-function run(args, input) {
+function run(args, input, extraEnv = {}) {
   const started = Date.now();
   const res = spawnSync(process.execPath, [SCRIPT, ...args], {
-    env: { ...process.env, MONGODB_URI: 'mongodb://127.0.0.1:1/must-not-be-used', MONGO_URI: '' },
+    env: { ...process.env, MONGODB_URI: 'mongodb://127.0.0.1:1/must-not-be-used', MONGO_URI: '', ...extraEnv },
     input: input === undefined ? '' : input,
     encoding: 'utf8',
     timeout: SCRIPT_TIMEOUT_MS,
@@ -218,6 +229,31 @@ describe('scripts/productionMigration.js', () => {
     // Timings, to see in the CI log how long each run takes on its MongoDB.
     console.log(`productionMigration runs: --apply ${res.ms} ms, second --apply ${again.ms} ms, dry run ${check.ms} ms`);
   }, LONG_TEST_TIMEOUT_MS);
+
+  // CI diagnostic (PYQUIZ_MIGRATION_TRACE_INDEXES): it logs every index step
+  // 10 builds, and on its time limit reports and exits with code 3.
+  describe('index build trace (diagnostic)', () => {
+    it('logs the start and finish of every index, and changes nothing else', async () => {
+      await insertLegacy();
+      const res = run(['--uri', uri(), '--apply'], `${mongoose.connection.name}\n`, { PYQUIZ_MIGRATION_TRACE_INDEXES: String(SCRIPT_TIMEOUT_MS) });
+      expectOutput(res, /Migration complete; every check passed/);
+      expect(res.code).toBe(2);
+      expectOutput(res, /\[trace [^\]]+\] users \{"usernameLower":1\}: start/);
+      expectOutput(res, /\[trace [^\]]+\] users \{"usernameLower":1\} \{"unique":true,"sparse":true\}: done as usernameLower_1/);
+      expectOutput(res, /\[trace [^\]]+\] User: createIndexes returned/);
+      expect(res.out).not.toMatch(/TIMEOUT|FAILED/);
+    }, LONG_TEST_TIMEOUT_MS);
+
+    it('on its time limit, reports the server state and exits with code 3', async () => {
+      await insertLegacy();
+      const res = run(['--uri', uri(), '--apply'], `${mongoose.connection.name}\n`, { PYQUIZ_MIGRATION_TRACE_INDEXES: '1' });
+      expectOutput(res, /TIMEOUT: users .*nothing happened for 1 ms/);
+      expectOutput(res, /server ping: ok/);
+      expectOutput(res, /in-progress index operations: \d+/);
+      expectOutput(res, /exiting with code 3/);
+      expect(res.code).toBe(3);
+    }, LONG_TEST_TIMEOUT_MS);
+  });
 
   it('refuses before any write when a question is neither a seed question nor in the reviewed mapping', async () => {
     await insertLegacy();
