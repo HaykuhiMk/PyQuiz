@@ -32,7 +32,7 @@ concurrency:
 jobs:
   backend:
     name: Backend (lint, typecheck, tests, build)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     services:
       mongo:
@@ -63,7 +63,7 @@ jobs:
 
   verify-questions:
     name: Question answers (Python 3.9 and 3.14)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -88,7 +88,7 @@ jobs:
 
   e2e:
     name: Playwright (${{ matrix.browser }})
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
       fail-fast: false
