@@ -9,6 +9,7 @@ const cookieParser = require('cookie-parser');
 const pinoHttp = require('pino-http');
 const logger = require('./config/logger');
 const { configureTrustProxy } = require('./config/trustProxy');
+const { listenAddress, listen } = require('./config/listenAddress');
 const { resolveMongoUri, redactMongoUri, MISSING_MONGO_URI_MESSAGE } = require('./config/mongoUri');
 const { rateLimitsBypassed, warnAboutRateLimitBypass } = require('./config/rateLimitBypass');
 const rateLimitHandler = require('./middleware/rateLimitHandler');
@@ -222,11 +223,10 @@ app.get('/password_reset_link_success.html', (req, res) => {
 app.use(notFoundHandler);
 app.use(errorHandler);
 
-const PORT = process.env.PORT || 3001;
-
 if (require.main === module) {
-  const server = app.listen(PORT, () => {
-    logger.info(`Server running on http://localhost:${PORT}`);
+  const server = listen(app, listenAddress(process.env, 3001), () => {
+    const { address, port } = server.address();
+    logger.info({ address, port }, `Server running on ${address}:${port}`);
   });
 
   const shutdown = (signal) => {
