@@ -1150,7 +1150,9 @@ data such as the seed file.
 
 **Continuous integration.** `.github/workflows/ci.yml` (GitHub Actions) runs on every push and pull
 request:
-- **Runners:** GitHub-hosted `ubuntu-latest` only, never self-hosted.
+- **Runners:** GitHub-hosted `ubuntu-24.04` only, never self-hosted. Pinned to match the production
+  server (Ubuntu 24.04): `ubuntu-latest` moved to Ubuntu 26.04, which has no Python 3.9 for
+  `actions/setup-python`. Moving the oldest verified Python from 3.9 to 3.10 is a later decision.
 - **Safety:** no secrets, no deployment, and read-only access to the repository.
 - **Checks:**
   - lint, typecheck, the Jest suites and the webpack build on Node 22.22.0, against MongoDB 8.0.11
