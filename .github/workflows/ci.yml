@@ -8,8 +8,11 @@
 #   e2e               the Playwright suite, once per browser:
 #                     Chromium, Firefox and WebKit; on a failure, the HTML
 #                     report, traces and screenshots are kept as an artifact
-# MongoDB is a throwaway service container per job. The tests create their
-# own databases in it (pyquiz_test, pyquiz_e2e); the e2e backend gets
+# Node and MongoDB match the production server: Node 22.22.0 and MongoDB
+# 8.0.11 (docs/DEPLOY_RUNBOOK.md, section 9). MongoDB is a throwaway service
+# container per job. The backend tests use mongodb-memory-server, pinned to
+# the same MongoDB with MONGOMS_VERSION, and fall back to the container. The
+# tests create their own databases (pyquiz_test, pyquiz_e2e); the e2e backend gets
 # throwaway values for its secrets from e2e/start-backend.js, and mail is off.
 name: CI
 
@@ -33,13 +36,15 @@ jobs:
     timeout-minutes: 20
     services:
       mongo:
-        image: mongo:7.0
+        image: mongo:8.0.11
         ports: ['27017:27017']
         options: >-
           --health-cmd "mongosh --quiet --eval 'db.runCommand({ ping: 1 }).ok'"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+    env:
+      MONGOMS_VERSION: 8.0.11
     defaults:
       run:
         working-directory: backend
@@ -47,7 +52,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22.22.0
           cache: npm
           cache-dependency-path: backend/package-lock.json
       - run: npm ci
@@ -64,7 +69,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22.22.0
       - id: py39
         uses: actions/setup-python@v5
         with:
@@ -91,7 +96,7 @@ jobs:
         browser: [chromium, firefox, webkit]
     services:
       mongo:
-        image: mongo:7.0
+        image: mongo:8.0.11
         ports: ['27017:27017']
         options: >-
           --health-cmd "mongosh --quiet --eval 'db.runCommand({ ping: 1 }).ok'"
@@ -102,7 +107,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22.22.0
           cache: npm
           cache-dependency-path: |
             backend/package-lock.json

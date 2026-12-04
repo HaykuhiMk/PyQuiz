@@ -1153,8 +1153,8 @@ request:
 - **Runners:** GitHub-hosted `ubuntu-latest` only, never self-hosted.
 - **Safety:** no secrets, no deployment, and read-only access to the repository.
 - **Checks:**
-  - lint, typecheck, the Jest suites and the webpack build, against a throwaway MongoDB 7.0 service
-    container;
+  - lint, typecheck, the Jest suites and the webpack build on Node 22.22.0, against MongoDB 8.0.11
+    (the in-memory test server and a throwaway service container), the production server's versions;
   - `npm run verify-questions -- --require-checked` on Python 3.9 and 3.14;
   - the Playwright suite in **Chromium, Firefox and WebKit**, one job per browser. Locally it runs
     in the installed Google Chrome; Playwright doesn't support Firefox or WebKit on macOS 12, the
