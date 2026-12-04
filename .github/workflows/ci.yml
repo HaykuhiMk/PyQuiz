@@ -45,6 +45,10 @@ jobs:
           --health-retries 10
     env:
       MONGOMS_VERSION: 8.0.11
+      # tests/productionMigration.test.js: how long one run of the migration
+      # script may take before it is killed (60 s by default; the --apply run
+      # did not finish in 60 s on CI's MongoDB 8.0).
+      MIGRATION_SCRIPT_TIMEOUT_MS: 240000
     defaults:
       run:
         working-directory: backend
@@ -54,8 +58,14 @@ jobs:
         with:
           node-version: 22.22.0
           cache: npm
-          cache-dependency-path: backend/package-lock.json
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
       - run: npm ci
+      # tests/listenHost.test.js starts frontend/app.js as a real process, so
+      # the frontend's dependencies must be installed too.
+      - run: npm ci
+        working-directory: frontend
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
