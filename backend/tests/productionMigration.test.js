@@ -38,14 +38,38 @@ const uri = () => {
   return `mongodb://${host}:${port}/${name}`;
 };
 
+// How long one run of the script may take before spawnSync kills it. CI
+// raises it (MIGRATION_SCRIPT_TIMEOUT_MS in .github/workflows/ci.yml).
+const SCRIPT_TIMEOUT_MS = Number(process.env.MIGRATION_SCRIPT_TIMEOUT_MS) || 60000;
+// The longest test runs the script three times.
+const LONG_TEST_TIMEOUT_MS = 3 * SCRIPT_TIMEOUT_MS + 30000;
+
 function run(args, input) {
+  const started = Date.now();
   const res = spawnSync(process.execPath, [SCRIPT, ...args], {
     env: { ...process.env, MONGODB_URI: 'mongodb://127.0.0.1:1/must-not-be-used', MONGO_URI: '' },
     input: input === undefined ? '' : input,
     encoding: 'utf8',
-    timeout: 60000,
+    timeout: SCRIPT_TIMEOUT_MS,
   });
-  return { code: res.status, out: `${res.stdout}${res.stderr}` };
+  const ms = Date.now() - started;
+  const killed = res.signal || (res.error && res.error.code === 'ETIMEDOUT');
+  // How the child ended, shown when an expectation on its output fails.
+  const diagnostics = [
+    `--- child: exit status ${res.status}, signal ${res.signal}, ${ms} ms` +
+      ` (timeout ${SCRIPT_TIMEOUT_MS} ms)${res.error ? `, error ${res.error.code || res.error.message}` : ''}` +
+      `${killed ? ' -- KILLED, output cut short' : ''}`,
+    `--- child stderr:\n${res.stderr || '(empty)'}`,
+  ].join('\n');
+  return { code: res.status, signal: res.signal, ms, out: `${res.stdout}${res.stderr}`, stdout: res.stdout, stderr: res.stderr, diagnostics };
+}
+
+// Like expect(res.out).toMatch(re), but a failure also shows the child's
+// exit status, signal, duration and stderr.
+function expectOutput(res, re) {
+  if (!re.test(res.out)) {
+    throw new Error(`output does not match ${re}\n--- child output:\n${res.out}\n${res.diagnostics}`);
+  }
 }
 
 // Production's old shape: correctAnswer, free-form topics, createdBy and
@@ -134,7 +158,7 @@ describe('scripts/productionMigration.js', () => {
   it('--apply migrates everything, then a second run changes nothing', async () => {
     const ids = await insertLegacy();
     const res = run(['--uri', uri(), '--apply'], `${mongoose.connection.name}\n`);
-    expect(res.out).toMatch(/Migration complete; every check passed/);
+    expectOutput(res, /Migration complete; every check passed/);
     // Migrated, but the two colliding accounts keep it from being ready.
     expect(res.code).toBe(2);
 
@@ -178,20 +202,22 @@ describe('scripts/productionMigration.js', () => {
     );
 
     const again = run(['--uri', uri(), '--apply'], `${mongoose.connection.name}\n`);
-    expect(again.code).toBe(2);
     for (const step of ['answer-field', 'duplicate-q25', 'seed-questions', 'other-questions', 'username-lower', 'user-defaults', 'answer-history', 'old-sessions', 'quizprogresses', 'indexes']) {
-      expect(again.out).toMatch(new RegExp(`${step}\\s+done \\(0 changed\\)`));
+      expectOutput(again, new RegExp(`${step}\\s+done \\(0 changed\\)`));
     }
+    expect(again.code).toBe(2);
 
     // The owner resolves the collision (renames one account); a dry run then
     // reports the database ready to reopen.
     await c('users').updateOne({ _id: alex2._id }, { $set: { username: 'alex2', usernameLower: 'alex2' } });
     await c('users').updateOne({ _id: alex1._id }, { $set: { usernameLower: 'alex' } });
     const check = run(['--uri', uri()]);
+    expectOutput(check, /READY TO REOPEN: every check passed and every user has usernameLower\./);
     expect(check.code).toBe(0);
-    expect(check.out).toMatch(/READY TO REOPEN: every check passed and every user has usernameLower\./);
     expect(check.out).not.toMatch(/NOT READY/);
-  }, 120000);
+    // Timings, to see in the CI log how long each run takes on its MongoDB.
+    console.log(`productionMigration runs: --apply ${res.ms} ms, second --apply ${again.ms} ms, dry run ${check.ms} ms`);
+  }, LONG_TEST_TIMEOUT_MS);
 
   it('refuses before any write when a question is neither a seed question nor in the reviewed mapping', async () => {
     await insertLegacy();
