@@ -142,8 +142,9 @@ browsers (`npx playwright install <browser>`); run one with `npx playwright test
 runners only. It uses no secrets, deploys nothing, and can only read the repository
 (`permissions: contents: read`). Three jobs run in parallel:
 
-- **Backend:** `npm run lint`, `npm run typecheck`, `npm test` and `npm run build`, with a throwaway
-  MongoDB 7.0 service container.
+- **Backend:** `npm run lint`, `npm run typecheck`, `npm test` and `npm run build` on Node 22.22.0, with
+  MongoDB 8.0.11 (the in-memory test server pinned with `MONGOMS_VERSION`, and a throwaway service
+  container). Both versions match the production server.
 - **Question answers:** `npm run verify-questions -- --require-checked` with Python 3.9 and 3.14
   (exactly those two, through `PYQUIZ_PYTHONS`). It fails if either is missing.
 - **Playwright:** the full suite once per browser, in Chromium, Firefox and WebKit, each with its own
