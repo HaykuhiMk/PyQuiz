@@ -10,6 +10,7 @@ const pinoHttp = require('pino-http');
 const logger = require('./config/logger');
 const { configureTrustProxy } = require('./config/trustProxy');
 const { listenAddress, listen } = require('./config/listenAddress');
+const { requestLogOptions } = require('./config/requestLog');
 const { resolveMongoUri, redactMongoUri, MISSING_MONGO_URI_MESSAGE } = require('./config/mongoUri');
 const { rateLimitsBypassed, warnAboutRateLimitBypass } = require('./config/rateLimitBypass');
 const rateLimitHandler = require('./middleware/rateLimitHandler');
@@ -86,14 +87,7 @@ app.use(cookieParser());
 // Bodies over 1 MB are still refused with 413.
 app.use('/api/v1/users/settings/profile', express.json({ limit: '1mb' }));
 app.use(express.json());
-app.use(
-  pinoHttp({
-    logger,
-    serializers: {
-      req: (req) => ({ ...req, url: logger.redactUrl(req.url) }),
-    },
-  })
-);
+app.use(pinoHttp(requestLogOptions(logger)));
 app.use(express.static(path.join(__dirname, 'public')));
 
 // Keyed by user ID for authenticated requests and by IP for guests (not
