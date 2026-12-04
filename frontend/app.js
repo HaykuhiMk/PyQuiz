@@ -75,5 +75,16 @@ app.get('/', (req, res) => {
   res.sendFile(path.join(__dirname, 'views', 'index.html'));
 });
 
+// HOST is optional: unset (or empty) keeps Node's default of every
+// interface; production behind nginx sets HOST=127.0.0.1 so the site is
+// reachable only through the proxy (docs/DEPLOY_RUNBOOK.md, section 9).
 const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+const HOST = (process.env.HOST || '').trim();
+if (HOST && !/^[A-Za-z0-9.:_[\]-]+$/.test(HOST)) {
+  throw new Error('HOST must be a host name or an IP address, e.g. 127.0.0.1');
+}
+const onListening = () => {
+  const { address, port } = server.address();
+  console.log(`Server running on ${address}:${port}`);
+};
+const server = HOST ? app.listen(PORT, HOST, onListening) : app.listen(PORT, onListening);

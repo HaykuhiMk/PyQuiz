@@ -9,6 +9,8 @@ const cookieParser = require('cookie-parser');
 const pinoHttp = require('pino-http');
 const logger = require('./config/logger');
 const { configureTrustProxy } = require('./config/trustProxy');
+const { listenAddress, listen } = require('./config/listenAddress');
+const { requestLogOptions } = require('./config/requestLog');
 const { resolveMongoUri, redactMongoUri, MISSING_MONGO_URI_MESSAGE } = require('./config/mongoUri');
 const { rateLimitsBypassed, warnAboutRateLimitBypass } = require('./config/rateLimitBypass');
 const rateLimitHandler = require('./middleware/rateLimitHandler');
@@ -85,14 +87,7 @@ app.use(cookieParser());
 // Bodies over 1 MB are still refused with 413.
 app.use('/api/v1/users/settings/profile', express.json({ limit: '1mb' }));
 app.use(express.json());
-app.use(
-  pinoHttp({
-    logger,
-    serializers: {
-      req: (req) => ({ ...req, url: logger.redactUrl(req.url) }),
-    },
-  })
-);
+app.use(pinoHttp(requestLogOptions(logger)));
 app.use(express.static(path.join(__dirname, 'public')));
 
 // Keyed by user ID for authenticated requests and by IP for guests (not
@@ -222,11 +217,10 @@ app.get('/password_reset_link_success.html', (req, res) => {
 app.use(notFoundHandler);
 app.use(errorHandler);
 
-const PORT = process.env.PORT || 3001;
-
 if (require.main === module) {
-  const server = app.listen(PORT, () => {
-    logger.info(`Server running on http://localhost:${PORT}`);
+  const server = listen(app, listenAddress(process.env, 3001), () => {
+    const { address, port } = server.address();
+    logger.info({ address, port }, `Server running on ${address}:${port}`);
   });
 
   const shutdown = (signal) => {
