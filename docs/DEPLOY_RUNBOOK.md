@@ -300,33 +300,49 @@ starts it. It is written for this server, as checked read-only on 2026-11-30:
   `127.0.0.1:7499` (frontend). Its location blocks set `Host`, `Upgrade` and `Connection`, but not
   `X-Forwarded-For`, `X-Real-IP` or `X-Forwarded-Proto`.
 - **ufw** allows only SSH and "Nginx Full" from outside. Ports 7498/7499 are not listening now.
-- **pm2**, as user **`haykuhi`**: PyQuiz ran as the process `pyquiz-backend`. There is no pm2 log
-  of a frontend process. **Other projects share this pm2**, so every pm2 command below names its
-  process. Never run `pm2 stop all`, `pm2 restart all`, `pm2 delete all`, `pm2 reload all`,
-  `pm2 kill` or `pm2 update` (it restarts every process).
-- **Node.js 22.22.0** and **MongoDB 8.0.11** with authorization enabled.
+- **pm2**, as user **`haykuhi`**: PyQuiz ran as the process `pyquiz-backend`. `pm2 ls` is empty
+  now (2026-12-04); only its old log files remain. There is no pm2 log of a frontend process.
+  **Other projects may share this pm2**, so every pm2 command below names its process. Never run
+  `pm2 stop all`, `pm2 restart all`, `pm2 delete all`, `pm2 reload all`, `pm2 kill` or
+  `pm2 update` (it restarts every process).
+- **Node.js 22.22.0**, and **MongoDB 8.0.11** on the same server (`127.0.0.1:27017`) with
+  authorization enabled.
 
-> **Before you start:**
-> - **What gets deployed:** `main` at the moment of the clone. If the dependency updates
->   (`chore/deps-audit-fix`) and the nodemailer upgrade (`chore/nodemailer-upgrade`) should be part
->   of it, merge and push them first: `TODO(author)`.
-> - **Node 22:** the code was tested on Node 20.11 and 24.22, not on 22. `TODO(author)`: run the
->   backend tests and the e2e suite on Node 22 locally first, or accept that gap.
-> - Work as `haykuhi` (`whoami`), in a terminal on the server. Commands that need root have `sudo`.
+> **Before you start:** `main` must contain, merged and pushed, the branches this section relies
+> on:
+> - `chore/deps-audit-fix` (dependency security updates);
+> - `chore/nodemailer-upgrade` (nodemailer 10, which needs Node 20 or newer);
+> - `chore/node-22` (CI on Node 22.22.0 and MongoDB 8.0.11, the server's versions);
+> - `feat/host-and-client-ip` (the `HOST` setting and the client IP in the request log, used in 9.2
+>   and 9.5).
+>
+> They are stacked in that order, so merging `feat/host-and-client-ip` brings in all four. CI must be
+> green on `main` first. Work as `haykuhi` (`whoami`), in a terminal on the server. Commands that
+> need root have `sudo`.
 
 ### 9.1 Back up the old installation, clone fresh
 
-1. **Record the old pm2 process, then remove it.** It points into `/var/www/PyQuiz`, which is about
-   to become the new code, and its name is needed for the new backend:
+1. **Clear the old pm2 name and logs.** On 2026-12-04 `pm2 ls` was empty, so normally there is no
+   `pyquiz-backend` entry, and the first part prints "nothing to record or delete". If an entry
+   exists, it points into `/var/www/PyQuiz`, which is about to become the new code, and the new
+   backend needs its name. So it is recorded and deleted, by name only:
 
    ```bash
    pm2 list                                        # note every process; only PyQuiz's change
-   pm2 describe pyquiz-backend > ~/pm2-pyquiz-backend-old-2026-11.txt
-   # Look up "script path", "exec cwd" and "interpreter args" in that file (for 9.6).
-   pm2 delete pyquiz-backend                       # only this name, never "all"
+   if pm2 describe pyquiz-backend > /dev/null 2>&1; then
+     pm2 describe pyquiz-backend > ~/pm2-pyquiz-backend-old-2026-11.txt
+     pm2 delete pyquiz-backend                     # only this name, never "all"
+   else
+     echo "no pyquiz-backend in pm2: nothing to record or delete"
+   fi
    ```
 
-   If `pm2 describe` says the process doesn't exist, there's nothing to delete. Skip both commands.
+   The new processes reuse the names, and pm2 would append to the old log files. Move those aside so
+   the checks in 9.5 read only new lines:
+
+   ```bash
+   cd ~/.pm2/logs && for f in pyquiz-*.log; do [ -e "$f" ] && mv "$f" "old-2026-11-$f"; done; ls
+   ```
 2. **Keep the server changes.** The Mac already has them in
    `~/pyquiz-backups/pyquiz-server-changes.patch` (11 modified files on top of `9b0d8b4`). Keep it.
    The renamed folder below keeps them as well, untouched. Nothing is stashed or reset.
@@ -377,8 +393,9 @@ ticket or the repository.
 | Variable | Value | Where it comes from |
 |---|---|---|
 | `NODE_ENV` | `production` | Fixed. The build already assumes it. Keeping it here too makes it explicit. |
+| `HOST` | `127.0.0.1` | Fixed. The API then listens only on the loopback interface, so it is reachable only through nginx. |
 | `PORT` | `7498` | nginx's upstream for `api-pyquiz.picsartacademy.am`. |
-| `MONGODB_URI` | `mongodb://<user>:<password>@<host>:<port>/pyquiz?authSource=admin` | **Renamed** from the old `MONGO_URI` (delete that line). MongoDB 8.0.11 has authorization on, so the user and password are required: the database user and its **new** password. `<host>:<port>`: `TODO(author)`, check `net.bindIp`/`net.port` in `/etc/mongod.conf` (normally `127.0.0.1:27017`). |
+| `MONGODB_URI` | `mongodb://<user>:<password>@127.0.0.1:27017/pyquiz?authSource=admin` | **Renamed** from the old `MONGO_URI`: copy its user and password (and its `authSource`) into this form, then delete the `MONGO_URI` line. MongoDB runs on this server, on `127.0.0.1:27017`, with authorization on, so the credentials are required. |
 | `JWT_SECRET` | new random value | `openssl rand -hex 32`. Every existing login ends, as it does anyway with v2's new cookie names. |
 | `DAILY_CHALLENGE_SEED_SECRET` | new random value | `openssl rand -hex 32`, different from `JWT_SECRET`. **Required** for the Daily Challenge. |
 | `EMAIL_USER` | the Gmail address | Keep the old file's value. Password-reset and contact mails are sent from it. |
@@ -397,6 +414,7 @@ Leave out `ENABLE_API_DOCS` (so `/api-docs` stays off), `REDIS_URL` (not used in
 | Variable | Value | Where it comes from |
 |---|---|---|
 | `NODE_ENV` | `production` | Fixed. Turns on HSTS and `upgrade-insecure-requests` in the frontend's security headers. |
+| `HOST` | `127.0.0.1` | Fixed. The site then listens only on the loopback interface, so it is reachable only through nginx. |
 | `PORT` | `7499` | nginx's upstream for `pyquiz.picsartacademy.am`. |
 
 Leave out `PRODUCTION_API_URL`: it defaults to `https://api-pyquiz.picsartacademy.am`. Also leave
@@ -404,10 +422,10 @@ out `API_URL` (and the old `API_URI`), which are only used when the page is open
 The old server's `config.js` hard-coded the API address. v2 serves `/js/config.js` from
 `frontend/app.js` instead, so there's nothing to edit in the code.
 
-**Binding to 127.0.0.1:** neither app has a setting for the listen address yet. Both call
-`app.listen(PORT)`, which listens on all interfaces, as the old server's `app.listen(PORT, '0.0.0.0')`
-did. Until a `HOST` setting is added (`TODO(author)`: decide), **ufw is what keeps 7498/7499
-private**. 9.5 checks it.
+With `HOST=127.0.0.1` in both files, ports 7498/7499 are closed twice: the apps listen only on
+loopback (the old server listened on `0.0.0.0`), and ufw blocks them from outside. 9.5 checks
+both. An invalid `HOST` (a URL, a port or spaces) stops the app at startup with a message saying
+so.
 
 ### 9.3 nginx: forward the client's address
 
@@ -455,8 +473,9 @@ npm ci
 pm2 start /var/www/PyQuiz/backend/dist/server.js --name pyquiz-backend  --cwd /var/www/PyQuiz/backend
 pm2 start /var/www/PyQuiz/frontend/app.js        --name pyquiz-frontend --cwd /var/www/PyQuiz/frontend
 pm2 list                        # both "online"; every other project as before
-pm2 logs pyquiz-backend --lines 30 --nostream    # "Connected to MongoDB", no errors
-pm2 logs pyquiz-frontend --lines 10 --nostream   # "Server running on port 7499"
+pm2 logs pyquiz-backend --lines 30 --nostream    # "Server running on 127.0.0.1:7498",
+                                                 # "Connected to MongoDB", no errors
+pm2 logs pyquiz-frontend --lines 10 --nostream   # "Server running on 127.0.0.1:7499"
 ```
 
 Nothing in the database needs doing at startup. The indexes already exist (the runbook built them),
@@ -487,24 +506,26 @@ If it isn't enabled, run `pm2 startup systemd -u haykuhi --hp "$HOME"`. It print
    re-login, because the cookies and `JWT_SECRET` are new.
 3. **Answer a quiz question:** start a Classic quiz and answer one question. The answer is marked
    and Next becomes active.
-4. **`req.ip` is the real client address:**
-   - the request log has no `req.ip` field: its `remoteAddress` is the connection from nginx and
-     stays `127.0.0.1`, which is expected;
-   - what Express uses as `req.ip` with `TRUST_PROXY=1` is the **last** address in the logged
-     `x-forwarded-for` header, which nginx sets.
-
-   Compare it with your address as nginx saw it:
+4. **`req.ip` is the real client address.** Each request line in the backend log has `"ip"`, the
+   client address Express resolved through `TRUST_PROXY`. Compare it with your address as nginx saw
+   it:
 
    ```bash
    sudo tail -n 5 /var/log/nginx/access.log    # first field: your address (step 3's requests)
-   pm2 logs pyquiz-backend --lines 50 --nostream | grep -o '"x-forwarded-for":"[^"]*"' | tail -n 3
+   pm2 logs pyquiz-backend --lines 50 --nostream | grep -o '"ip":"[^"]*"' | sort | uniq -c
    ```
 
-   The last address in `x-forwarded-for` must be **your** address from the access log, **not**
-   `127.0.0.1`. If the header is missing, the nginx step didn't take effect: check `nginx -t` and
-   the reload.
-5. **The app ports stay private.** On the server, `ss -tlnp | grep -E ':(7498|7499)'` shows both
-   listening. **From the Mac**, both of these must time out (ufw):
+   The logged `ip` must be **your** address from the access log, **not** `127.0.0.1`.
+   `remoteAddress` in the same lines stays `127.0.0.1` (nginx's connection), which is expected.
+   - If `ip` is `127.0.0.1`: either nginx doesn't send `X-Forwarded-For` (check `nginx -t` and the
+     reload in 9.3), or `TRUST_PROXY` is not `1` in `backend/.env`.
+5. **The app ports stay private:**
+
+   ```bash
+   ss -tlnp | grep -E ':(7498|7499)'   # both on 127.0.0.1 only: 127.0.0.1:7498 and 127.0.0.1:7499
+   ```
+
+   Neither may show `0.0.0.0`, `*` or `[::]`. **From the Mac**, both of these must fail:
    `curl --max-time 5 http://<server address>:7498/healthz` and
    `curl --max-time 5 http://<server address>:7499/`.
 6. **Further checks** (from the v2.1 plan):
@@ -528,9 +549,13 @@ If it isn't enabled, run `pm2 startup systemd -u haykuhi --hp "$HOME"`. It print
 
 ### 9.6 Rollback
 
-The old code (`9b0d8b4` + the server patch) **cannot** run on the converted database. Rolling back
-the code means rolling back the data as well, and everything since the conversion is lost: the
-content fixes, and any new users or answers. Prefer fixing forward.
+> **A rollback is only for an immediate failure right after deploying**, before the site has been
+> open to users. The old code (`9b0d8b4` + the server patch) **cannot** run on the converted
+> database, so rolling back the code means restoring the **pre-conversion** database backup. That
+> **discards everything users did after the site reopened**: every registration, login, quiz answer,
+> streak, Daily Challenge and contact message, along with the content fixes. Once real users have
+> used the new site, **don't roll back: fix forward** (a fix on `main`, then 9.4's install, build
+> and restart by name).
 
 1. **Stop and remove the new processes**, by name only:
 
@@ -539,21 +564,27 @@ content fixes, and any new users or answers. Prefer fixing forward.
    pm2 delete pyquiz-backend pyquiz-frontend
    ```
 
-2. **Return to the old folder**, keeping the new one for inspection:
+   `/var/www/PyQuiz` (the new code) stays as it is, for inspection.
+2. **Restore the pre-conversion backup** (`~/pyquiz-backups/pyquiz-before-conversion.gz`, on the
+   Mac) as in section 8.
+3. **Start the old code from `/var/www/PyQuiz-old-2026-11`**, which still has its own `.env` files
+   and the 11 modified files:
 
    ```bash
-   sudo mv /var/www/PyQuiz /var/www/PyQuiz-new-failed-2026-11
-   sudo mv /var/www/PyQuiz-old-2026-11 /var/www/PyQuiz
+   # Backend. Its start command isn't recorded (pm2 had no entry). The old package.json's prod
+   # script ran dist/server.js; use it if it exists, otherwise app.js:
+   cd /var/www/PyQuiz-old-2026-11/backend
+   ls dist/server.js && pm2 start dist/server.js --name pyquiz-backend --cwd "$PWD" \
+     || pm2 start app.js --name pyquiz-backend --cwd "$PWD"
+
+   # Frontend. How it ran isn't known either; app.js reads PORT:
+   cd /var/www/PyQuiz-old-2026-11/frontend
+   PORT=7499 pm2 start app.js --name pyquiz-frontend --cwd "$PWD"
    ```
 
-   The old folder still has its own `.env` files and the 11 modified files.
-3. **Restore the pre-conversion backup** (`~/pyquiz-backups/pyquiz-before-conversion.gz`, on the
-   Mac) as in section 8.
-4. **Start the old backend** as it ran before. Use the "script path", "exec cwd" and "interpreter
-   args" saved in `~/pm2-pyquiz-backend-old-2026-11.txt` in 9.1:
-   `pm2 start <script path> --name pyquiz-backend --cwd <exec cwd>`. How the old frontend on port
-   7499 was run isn't known (there's no pm2 log for it): `TODO(author)`.
-5. `pm2 save`, then check the site.
+   If there was a `~/pm2-pyquiz-backend-old-2026-11.txt` from 9.1, its "script path" says which
+   backend entry ran before.
+4. `pm2 save`, then check the site and `pm2 logs pyquiz-backend --lines 30 --nostream`.
 
 The nginx headers from 9.3 can stay; the old code ignores them. To undo them anyway, copy
 `~/pyquiz.conf.bak-2026-11` back, then run `sudo nginx -t` and `sudo systemctl reload nginx`.
