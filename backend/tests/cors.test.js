@@ -50,6 +50,55 @@ describe('CORS allow-list', () => {
   });
 });
 
+// The browser hides any response without these headers from the page, so the
+// frontend could not show a 429's or an error's message (Safari reports it as
+// "Fetch API cannot load ... due to access control checks."). cors() runs
+// before the auth middleware, the rate limiters, the routes and the central
+// error handler, so every error answer carries them too; these tests keep it
+// that way if the middleware order changes.
+describe('CORS headers on error responses', () => {
+  const ORIGIN = 'https://pyquiz.picsartacademy.am';
+  const expectCors = (res, status) => {
+    expect(res.statusCode).toBe(status);
+    expect(res.headers['access-control-allow-origin']).toBe(ORIGIN);
+    expect(res.headers['access-control-allow-credentials']).toBe('true');
+  };
+
+  it('401 from the auth middleware', async () => {
+    expectCors(await request(app).get('/api/v1/users/topic-mastery').set('Origin', ORIGIN), 401);
+  });
+
+  it('404 from the not-found handler', async () => {
+    expectCors(await request(app).get('/api/v1/no-such-route').set('Origin', ORIGIN), 404);
+  });
+
+  it('400 from the error handler (malformed JSON body)', async () => {
+    const res = await request(app)
+      .post('/api/v1/auth/login')
+      .set('Origin', ORIGIN)
+      .set('Content-Type', 'application/json')
+      .send('{not json');
+    expectCors(res, 400);
+  });
+
+  it('a credentialed preflight for an authenticated GET', async () => {
+    const res = await request(app)
+      .options('/api/v1/users/topic-mastery')
+      .set('Origin', ORIGIN)
+      .set('Access-Control-Request-Method', 'GET')
+      .set('Access-Control-Request-Headers', 'content-type');
+    expectCors(res, 204);
+  });
+
+  it('429 from a rate limiter', async () => {
+    let res;
+    for (let i = 0; i < 50 && res?.statusCode !== 429; i += 1) {
+      res = await request(app).post('/api/v1/auth/login').set('Origin', ORIGIN).send({});
+    }
+    expectCors(res, 429);
+  });
+});
+
 describe('CORS origins by environment', () => {
   const { allowedOrigins } = require('../config/corsOrigins');
   const ENV = { CLIENT_URI: 'https://pyquiz.picsartacademy.am', API_URI: 'https://api-pyquiz.picsartacademy.am' };
