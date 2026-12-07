@@ -10,18 +10,22 @@ jest.mock('../utils/emailUtils', () => ({
 }));
 
 const path = require('path');
-const { spawnSync } = require('child_process');
 const bcrypt = require('bcryptjs');
 const mongoose = require('mongoose');
 const request = require('supertest');
 const app = require('../app');
 const db = require('./testUtils/db');
+const { runScript } = require('./testUtils/runScript');
 const User = require('../models/user');
 const ResetPassword = require('../models/resetPassword');
 const { sendPasswordResetEmail } = require('../utils/emailUtils');
 
 const PASSWORD = 'Passw0rd!';
 const SCRIPT = path.join(__dirname, '..', 'scripts', 'lowercaseEmails.js');
+// Tests here run the script several times, and run() is asynchronous (so
+// Jest's timer now counts that time, which spawnSync used to hide): the
+// default 5 s is too tight on a busy machine.
+jest.setTimeout(30000);
 
 beforeAll(async () => {
   await db.connect();
@@ -74,15 +78,8 @@ describe('scripts/lowercaseEmails.js', () => {
     const { host, port, name } = mongoose.connection;
     return `mongodb://${host}:${port}/${name}`;
   };
-  const run = (args, input = '') => {
-    const res = spawnSync(process.execPath, [SCRIPT, ...args], {
-      env: { ...process.env, MONGODB_URI: 'mongodb://127.0.0.1:1/must-not-be-used', MONGO_URI: '' },
-      input,
-      encoding: 'utf8',
-      timeout: 60000,
-    });
-    return { code: res.status, out: `${res.stdout}${res.stderr}` };
-  };
+  // Asynchronous (testUtils/runScript.js explains why not spawnSync).
+  const run = (args, input = '') => runScript(SCRIPT, args, { input });
   // Native inserts: stored before the change, so the model's lowercase
   // setter never saw them.
   async function insertLegacy(extra = []) {
@@ -96,8 +93,8 @@ describe('scripts/lowercaseEmails.js', () => {
     return Object.values(insertedIds).map(String);
   }
 
-  it('refuses without --uri', () => {
-    const res = run([]);
+  it('refuses without --uri', async () => {
+    const res = await run([]);
     expect(res.code).toBe(1);
     expect(res.out).toMatch(/pass the connection string with --uri/);
   });
@@ -106,24 +103,24 @@ describe('scripts/lowercaseEmails.js', () => {
     const [legacyId] = await insertLegacy();
     expect((await login('legacy.user@example.com')).statusCode).toBe(401);
 
-    const dry = run(['--uri', uri()]);
+    const dry = await run(['--uri', uri()]);
     expect(dry.code).toBe(0);
     expect(dry.out).toMatch(/^Target host: mongodb:\/\/(127\.0\.0\.1|localhost):\d+\nDatabase: {4}\S+\nUsers: {7}2\n/);
     expect(dry.out).toContain(`Emails to lowercase: 1 account(s) (ids): ${legacyId}`);
     expect(dry.out).not.toMatch(/@/); // ids only, never an address
     expect((await User.collection.findOne({ usernameLower: 'legacy' })).email).toBe('Legacy.User@Example.com');
 
-    const wrong = run(['--uri', uri(), '--apply'], 'pyquiz\n');
+    const wrong = await run(['--uri', uri(), '--apply'], 'pyquiz\n');
     expect(wrong.code).toBe(1);
     expect(wrong.out).toMatch(/Nothing was changed/);
 
-    const applied = run(['--uri', uri(), '--apply'], `${mongoose.connection.name}\n`);
+    const applied = await run(['--uri', uri(), '--apply'], `${mongoose.connection.name}\n`);
     expect(applied.code).toBe(0);
     expect(applied.out).toMatch(/Lowercased 1 account email\(s\)/);
     expect((await User.collection.findOne({ usernameLower: 'legacy' })).email).toBe('legacy.user@example.com');
     expect((await login('Legacy.User@Example.com')).statusCode).toBe(200);
 
-    const again = run(['--uri', uri(), '--apply'], `${mongoose.connection.name}\n`);
+    const again = await run(['--uri', uri(), '--apply'], `${mongoose.connection.name}\n`);
     expect(again.code).toBe(0);
     expect(again.out).toMatch(/Emails to lowercase: 0 account\(s\)/);
     expect(again.out).toMatch(/Nothing to change/);
@@ -131,7 +128,7 @@ describe('scripts/lowercaseEmails.js', () => {
 
   it('refuses before any write if lowercasing would make two accounts share an email', async () => {
     const ids = await insertLegacy(['PLAIN@example.com']);
-    const res = run(['--uri', uri(), '--apply'], `${mongoose.connection.name}\n`);
+    const res = await run(['--uri', uri(), '--apply'], `${mongoose.connection.name}\n`);
     expect(res.code).toBe(1);
     expect(res.out).toMatch(/Refusing: lowercasing would make accounts share an email/);
     expect(res.out).toContain(`${ids[1]}, ${ids[2]}`);

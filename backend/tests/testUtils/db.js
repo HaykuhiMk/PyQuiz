@@ -34,4 +34,52 @@ async function closeDatabase() {
   }
 }
 
-module.exports = { connect, clearDatabase, closeDatabase };
+// Like closeDatabase(), but never hangs: the drop gets `dropTimeoutMs` (it
+// can block behind an index build left by a killed child process), and the
+// connection is closed and the memory server stopped whatever happens, so
+// Jest can exit.
+async function forceCloseDatabase(dropTimeoutMs = 10000) {
+  try {
+    let timer;
+    await Promise.race([
+      mongoose.connection.dropDatabase().finally(() => clearTimeout(timer)),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`dropDatabase did not finish within ${dropTimeoutMs} ms`)), dropTimeoutMs);
+      }),
+    ]);
+  } catch (error) {
+    console.warn(`forceCloseDatabase: ${error.message}; closing anyway`);
+  } finally {
+    try {
+      await mongoose.connection.close(true);
+    } finally {
+      if (mongod) {
+        await mongod.stop({ doCleanup: true, force: true });
+        mongod = null;
+      }
+    }
+  }
+}
+
+// Counts the bytes the memory server's mongod writes to its stdout/stderr
+// pipe from now until stop(), which returns the count (null when the tests
+// use the fallback MongoDB, which has no such pipe).
+function countMongodOutput() {
+  const proc = mongod && mongod.instanceInfo && mongod.instanceInfo.instance && mongod.instanceInfo.instance.mongodProcess;
+  if (!proc) return { stop: () => null };
+  let bytes = 0;
+  const count = (chunk) => {
+    bytes += chunk.length;
+  };
+  proc.stdout.on('data', count);
+  proc.stderr.on('data', count);
+  return {
+    stop() {
+      proc.stdout.off('data', count);
+      proc.stderr.off('data', count);
+      return bytes;
+    },
+  };
+}
+
+module.exports = { connect, clearDatabase, closeDatabase, forceCloseDatabase, countMongodOutput };

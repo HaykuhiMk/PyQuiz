@@ -138,9 +138,16 @@ browsers (`npx playwright install <browser>`); run one with `npx playwright test
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs on every push and pull request, on GitHub-hosted `ubuntu-latest`
+`.github/workflows/ci.yml` runs on every push and pull request, on GitHub-hosted `ubuntu-24.04`
 runners only. It uses no secrets, deploys nothing, and can only read the repository
-(`permissions: contents: read`). Three jobs run in parallel:
+(`permissions: contents: read`).
+
+**Runner pinned to Ubuntu 24.04:** every job uses `runs-on: ubuntu-24.04`, not `ubuntu-latest`, to
+match the production server (Ubuntu 24.04). `ubuntu-latest` moved to Ubuntu 26.04, which has no
+Python 3.9 for `actions/setup-python`. Moving the oldest verified Python from 3.9 to 3.10 (and so
+the minimum the answers assume, `backend/config/pythonVersion.js`) is a later decision.
+
+Three jobs run in parallel:
 
 - **Backend:** `npm run lint`, `npm run typecheck`, `npm test` and `npm run build` on Node 22.22.0, with
   MongoDB 8.0.11 (the in-memory test server pinned with `MONGOMS_VERSION`, and a throwaway service

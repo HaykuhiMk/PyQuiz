@@ -5,9 +5,9 @@ process.env.SKIP_DB_CONNECT = 'true';
 process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-jwt-secret';
 
 const path = require('path');
-const { spawnSync } = require('child_process');
 const mongoose = require('mongoose');
 const db = require('./testUtils/db');
+const { runScript } = require('./testUtils/runScript');
 const seed = require('../database/questions.json');
 const codeHistory = require('../database/seedCodeHistory.json');
 const { questions: topicMapping } = require('../database/productionTopicMapping.json');
@@ -25,27 +25,46 @@ beforeAll(async () => {
 
 // The script writes natively to collections no model in this process
 // registers, so clearDatabase() (registered models only) isn't enough.
+// A time limit on the drop: after a killed child it can block behind the
+// child's unfinished index build (CI, MongoDB 8.0). Failing here is better
+// than hanging the hook.
 afterEach(async () => {
-  await mongoose.connection.db.dropDatabase();
-});
+  let timer;
+  await Promise.race([
+    mongoose.connection.db.dropDatabase().finally(() => clearTimeout(timer)),
+    new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error('dropDatabase did not finish within 20 s')), 20000);
+    }),
+  ]);
+}, 30000);
 
+// Always closes the connection and stops the memory server, even after a
+// killed child, so Jest exits.
 afterAll(async () => {
-  await db.closeDatabase();
-});
+  await db.forceCloseDatabase();
+}, 60000);
 
 const uri = () => {
   const { host, port, name } = mongoose.connection;
   return `mongodb://${host}:${port}/${name}`;
 };
 
-function run(args, input) {
-  const res = spawnSync(process.execPath, [SCRIPT, ...args], {
-    env: { ...process.env, MONGODB_URI: 'mongodb://127.0.0.1:1/must-not-be-used', MONGO_URI: '' },
-    input: input === undefined ? '' : input,
-    encoding: 'utf8',
-    timeout: 60000,
-  });
-  return { code: res.status, out: `${res.stdout}${res.stderr}` };
+// How long one run of the script may take before it is killed. CI raises it
+// (MIGRATION_SCRIPT_TIMEOUT_MS in .github/workflows/ci.yml).
+const SCRIPT_TIMEOUT_MS = Number(process.env.MIGRATION_SCRIPT_TIMEOUT_MS) || 60000;
+// The longest test runs the script three times.
+const LONG_TEST_TIMEOUT_MS = 3 * SCRIPT_TIMEOUT_MS + 30000;
+
+// Asynchronous (testUtils/runScript.js explains why not spawnSync: it hung
+// this test's step 10 on CI's MongoDB 8.0).
+const run = (args, input, extraEnv = {}) => runScript(SCRIPT, args, { input, env: extraEnv, timeoutMs: SCRIPT_TIMEOUT_MS });
+
+// Like expect(res.out).toMatch(re), but a failure also shows the child's
+// exit status, signal, duration and stderr.
+function expectOutput(res, re) {
+  if (!re.test(res.out)) {
+    throw new Error(`output does not match ${re}\n--- child output:\n${res.out}\n${res.diagnostics}`);
+  }
 }
 
 // Production's old shape: correctAnswer, free-form topics, createdBy and
@@ -99,8 +118,8 @@ const snapshot = async () => {
 };
 
 describe('scripts/productionMigration.js', () => {
-  it('refuses without --uri, even when MONGODB_URI is set', () => {
-    const res = run([]);
+  it('refuses without --uri, even when MONGODB_URI is set', async () => {
+    const res = await run([]);
     expect(res.code).toBe(1);
     expect(res.out).toMatch(/pass the connection string with --uri/);
   });
@@ -108,7 +127,7 @@ describe('scripts/productionMigration.js', () => {
   it('dry run: prints the target, database and question count first, plans, and writes nothing', async () => {
     await insertLegacy();
     const before = await snapshot();
-    const res = run(['--uri', uri()]);
+    const res = await run(['--uri', uri()]);
     expect(res.code).toBe(0);
     const lines = res.out.split('\n');
     expect(lines[0]).toMatch(/^Target host: mongodb:\/\/(127\.0\.0\.1|localhost):\d+$/);
@@ -125,7 +144,7 @@ describe('scripts/productionMigration.js', () => {
   it('--apply aborts without writing when the typed name does not match', async () => {
     await insertLegacy();
     const before = await snapshot();
-    const res = run(['--uri', uri(), '--apply'], 'pyquiz\n');
+    const res = await run(['--uri', uri(), '--apply'], 'pyquiz\n');
     expect(res.code).toBe(1);
     expect(res.out).toMatch(/Confirmation did not match the database name. Nothing was changed./);
     expect(await snapshot()).toBe(before);
@@ -133,8 +152,8 @@ describe('scripts/productionMigration.js', () => {
 
   it('--apply migrates everything, then a second run changes nothing', async () => {
     const ids = await insertLegacy();
-    const res = run(['--uri', uri(), '--apply'], `${mongoose.connection.name}\n`);
-    expect(res.out).toMatch(/Migration complete; every check passed/);
+    const res = await run(['--uri', uri(), '--apply'], `${mongoose.connection.name}\n`);
+    expectOutput(res, /Migration complete; every check passed/);
     // Migrated, but the two colliding accounts keep it from being ready.
     expect(res.code).toBe(2);
 
@@ -177,27 +196,54 @@ describe('scripts/productionMigration.js', () => {
       new RegExp(`NOT READY TO REOPEN:\\n  - 2 user\\(s\\) without usernameLower \\(resolve their username collisions first\\): ${alex1._id}, ${alex2._id}`)
     );
 
-    const again = run(['--uri', uri(), '--apply'], `${mongoose.connection.name}\n`);
-    expect(again.code).toBe(2);
+    const again = await run(['--uri', uri(), '--apply'], `${mongoose.connection.name}\n`);
     for (const step of ['answer-field', 'duplicate-q25', 'seed-questions', 'other-questions', 'username-lower', 'user-defaults', 'answer-history', 'old-sessions', 'quizprogresses', 'indexes']) {
-      expect(again.out).toMatch(new RegExp(`${step}\\s+done \\(0 changed\\)`));
+      expectOutput(again, new RegExp(`${step}\\s+done \\(0 changed\\)`));
     }
+    expect(again.code).toBe(2);
 
     // The owner resolves the collision (renames one account); a dry run then
     // reports the database ready to reopen.
     await c('users').updateOne({ _id: alex2._id }, { $set: { username: 'alex2', usernameLower: 'alex2' } });
     await c('users').updateOne({ _id: alex1._id }, { $set: { usernameLower: 'alex' } });
-    const check = run(['--uri', uri()]);
+    const check = await run(['--uri', uri()]);
+    expectOutput(check, /READY TO REOPEN: every check passed and every user has usernameLower\./);
     expect(check.code).toBe(0);
-    expect(check.out).toMatch(/READY TO REOPEN: every check passed and every user has usernameLower\./);
     expect(check.out).not.toMatch(/NOT READY/);
-  }, 120000);
+    // Timings, to see in the CI log how long each run takes on its MongoDB.
+    console.log(`productionMigration runs: --apply ${res.ms} ms (mongod log ${res.mongodBytes} bytes), second --apply ${again.ms} ms (${again.mongodBytes} bytes), dry run ${check.ms} ms (${check.mongodBytes} bytes)`);
+  }, LONG_TEST_TIMEOUT_MS);
+
+  // CI diagnostic (PYQUIZ_MIGRATION_TRACE_INDEXES): it logs every index step
+  // 10 builds, and on its time limit reports and exits with code 3.
+  describe('index build trace (diagnostic)', () => {
+    it('logs the start and finish of every index, and changes nothing else', async () => {
+      await insertLegacy();
+      const res = await run(['--uri', uri(), '--apply'], `${mongoose.connection.name}\n`, { PYQUIZ_MIGRATION_TRACE_INDEXES: String(SCRIPT_TIMEOUT_MS) });
+      expectOutput(res, /Migration complete; every check passed/);
+      expect(res.code).toBe(2);
+      expectOutput(res, /\[trace [^\]]+\] users \{"usernameLower":1\}: start/);
+      expectOutput(res, /\[trace [^\]]+\] users \{"usernameLower":1\} \{"unique":true,"sparse":true\}: done as usernameLower_1/);
+      expectOutput(res, /\[trace [^\]]+\] User: createIndexes returned/);
+      expect(res.out).not.toMatch(/TIMEOUT|FAILED/);
+    }, LONG_TEST_TIMEOUT_MS);
+
+    it('on its time limit, reports the server state and exits with code 3', async () => {
+      await insertLegacy();
+      const res = await run(['--uri', uri(), '--apply'], `${mongoose.connection.name}\n`, { PYQUIZ_MIGRATION_TRACE_INDEXES: '1' });
+      expectOutput(res, /TIMEOUT: users .*nothing happened for 1 ms/);
+      expectOutput(res, /server ping: ok/);
+      expectOutput(res, /in-progress index operations: \d+/);
+      expectOutput(res, /exiting with code 3/);
+      expect(res.code).toBe(3);
+    }, LONG_TEST_TIMEOUT_MS);
+  });
 
   it('refuses before any write when a question is neither a seed question nor in the reviewed mapping', async () => {
     await insertLegacy();
     await mongoose.connection.db.collection('questions').insertOne({ question: 'Mystery', code: 'print(2)', options: ['2'], correctAnswer: '2', difficulty: 'easy', explanation: 'e' });
     const before = await snapshot();
-    const res = run(['--uri', uri(), '--apply'], `${mongoose.connection.name}\n`);
+    const res = await run(['--uri', uri(), '--apply'], `${mongoose.connection.name}\n`);
     expect(res.code).toBe(1);
     expect(res.out).toMatch(/Refusing: 1 unexpected finding\(s\); nothing was changed/);
     expect(res.out).toMatch(/neither a seed question nor in productionTopicMapping.json/);
