@@ -42,6 +42,13 @@ module.exports = defineConfig({
     baseURL: `http://localhost:${FRONTEND_PORT}`,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
+    // The pages as a user with "reduce motion" sees them: no smooth
+    // scrolling and no entrance animations. With smooth scrolling, WebKit
+    // kept scrolling after Playwright had scrolled a button into view and
+    // measured it, so the click landed beside it and nothing was submitted
+    // (quizFlow.spec.js and errors.spec.js, about 1 in 25 runs; CI run
+    // 47875476356). tests/motion.spec.js checks the default-motion styles.
+    reducedMotion: 'reduce',
   },
   // Every test runs against the main servers, which have the rate limits
   // off, except the rate-limit tests: they exhaust real limits, on servers of

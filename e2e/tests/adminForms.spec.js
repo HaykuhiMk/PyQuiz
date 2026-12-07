@@ -69,8 +69,15 @@ test('add form: secondary topics are checkboxes, the primary topic is disabled, 
 test('edit panel: the answer picker and topic checkboxes show the loaded question', async ({ page }) => {
   await adminLogIn(page);
   await page.goto('/manage-questions.html');
-  await page.locator('#question-list-body .edit-btn').first().click();
+  const edit = page.locator('#question-list-body .edit-btn').first();
+  const id = await edit.getAttribute('data-id');
+  await edit.click();
+  // startEdit() fills the panel only once GET /admin/questions/:id has
+  // answered; reading #edit-answer before that read '' (CI on 30 Nov and
+  // 7 Dec: expected "✓", got "✓list assignment index out of range.").
+  await expect(page.locator('#edit-question-id')).toHaveText(`Editing question ${id}`);
   const answer = await page.locator('#edit-answer').inputValue();
+  expect(answer).not.toBe('');
   await expect(page.locator('#edit-answer-picker .answer-chip[aria-pressed="true"]')).toHaveText(`✓${answer}`);
   const selected = await page.$eval('#edit-secondary-topics', (s) => Array.from(s.selectedOptions).map((o) => o.value));
   const checked = await page.$$eval('#edit-secondary-topic-chips input:checked', (boxes) => boxes.map((b) => b.value));
