@@ -53,6 +53,10 @@ jobs:
       # step 10 builds and, if nothing happens for 30 s, prints the server's
       # in-progress index builds and exits with code 3.
       PYQUIZ_MIGRATION_TRACE_INDEXES: 30000
+      # DIAGNOSTIC (CI only): when the Jest run ends, print the servers,
+      # sockets and child processes still open, with the test that opened
+      # each server (jest.config.js, tests/testUtils/openHandle*.js).
+      JEST_OPEN_HANDLE_REPORT: '1'
     defaults:
       run:
         working-directory: backend
@@ -72,7 +76,11 @@ jobs:
         working-directory: frontend
       - run: npm run lint
       - run: npm run typecheck
+      # The suite takes about 2 minutes on CI; a hang (e.g. an open handle
+      # that keeps Jest from exiting) fails here instead of at the job's
+      # 20-minute limit.
       - run: npm test
+        timeout-minutes: 10
       - run: npm run build
 
   verify-questions:
