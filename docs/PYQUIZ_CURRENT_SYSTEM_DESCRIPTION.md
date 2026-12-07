@@ -1163,6 +1163,11 @@ request:
     owner's machine.
 - **No `.env` needed:** the test suites set throwaway values for every secret they use (JWT and
   Daily Challenge seed), and mail is off.
+- **Known page-load flakes:** now and then a `page.goto` fails inside the browser before the test
+  does anything, mostly in Firefox (the load event never arrives, so the test times out after 30 s)
+  and sometimes in WebKit ("WebKit encountered an internal error"). In CI each test gets one retry
+  (`e2e/playwright.config.js`), which absorbs these: the test is reported as flaky, not failed. A
+  test that fails twice still fails the job.
 
 **Bugs the tests caught.** Several real defects were found by tests written during this work,
 rather than by inspection:
