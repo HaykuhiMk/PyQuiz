@@ -5,9 +5,9 @@ process.env.SKIP_DB_CONNECT = 'true';
 process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-jwt-secret';
 
 const path = require('path');
-const { spawn } = require('child_process');
 const mongoose = require('mongoose');
 const db = require('./testUtils/db');
+const { runScript } = require('./testUtils/runScript');
 const seed = require('../database/questions.json');
 const codeHistory = require('../database/seedCodeHistory.json');
 const { questions: topicMapping } = require('../database/productionTopicMapping.json');
@@ -55,45 +55,9 @@ const SCRIPT_TIMEOUT_MS = Number(process.env.MIGRATION_SCRIPT_TIMEOUT_MS) || 600
 // The longest test runs the script three times.
 const LONG_TEST_TIMEOUT_MS = 3 * SCRIPT_TIMEOUT_MS + 30000;
 
-// Runs the script as a child process. Asynchronous on purpose, not
-// spawnSync: the memory server's mongod writes its log to a pipe that this
-// (Jest's) process reads on its event loop. spawnSync blocks the event loop
-// for the whole run, nobody drains the pipe, and once it is full (64 KiB on
-// Linux) mongod blocks on its next log line and stops answering. One --apply
-// logs about 60 KB on MongoDB 7.0, more on 8.0 (CI hung in step 10).
-function run(args, input, extraEnv = {}) {
-  const started = Date.now();
-  const mongodLog = db.countMongodOutput();
-  const child = spawn(process.execPath, [SCRIPT, ...args], {
-    env: { ...process.env, MONGODB_URI: 'mongodb://127.0.0.1:1/must-not-be-used', MONGO_URI: '', ...extraEnv },
-  });
-  let stdout = '';
-  let stderr = '';
-  child.stdout.setEncoding('utf8').on('data', (d) => (stdout += d));
-  child.stderr.setEncoding('utf8').on('data', (d) => (stderr += d));
-  child.stdin.on('error', () => {}); // the script may exit before reading it
-  child.stdin.end(input === undefined ? '' : input);
-  let timedOut = false;
-  const timer = setTimeout(() => {
-    timedOut = true;
-    child.kill('SIGTERM');
-  }, SCRIPT_TIMEOUT_MS);
-  return new Promise((resolve) => {
-    child.on('close', (status, signal) => {
-      clearTimeout(timer);
-      const ms = Date.now() - started;
-      const mongodBytes = mongodLog.stop();
-      // How the child ended, shown when an expectation on its output fails.
-      const diagnostics = [
-        `--- child: exit status ${status}, signal ${signal}, ${ms} ms (timeout ${SCRIPT_TIMEOUT_MS} ms)` +
-          `${timedOut ? ' -- KILLED on timeout, output cut short' : ''}` +
-          `; mongod wrote ${mongodBytes === null ? 'n/a (no memory server)' : `${mongodBytes} bytes`} to its log pipe meanwhile`,
-        `--- child stderr:\n${stderr || '(empty)'}`,
-      ].join('\n');
-      resolve({ code: status, signal, ms, mongodBytes, out: `${stdout}${stderr}`, stdout, stderr, diagnostics });
-    });
-  });
-}
+// Asynchronous (testUtils/runScript.js explains why not spawnSync: it hung
+// this test's step 10 on CI's MongoDB 8.0).
+const run = (args, input, extraEnv = {}) => runScript(SCRIPT, args, { input, env: extraEnv, timeoutMs: SCRIPT_TIMEOUT_MS });
 
 // Like expect(res.out).toMatch(re), but a failure also shows the child's
 // exit status, signal, duration and stderr.

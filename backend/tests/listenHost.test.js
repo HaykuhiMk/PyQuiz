@@ -12,6 +12,12 @@ const FRONTEND_APP = path.join(__dirname, '..', '..', 'frontend', 'app.js');
 const NO_ENV_FILE_DIR = path.join(__dirname, 'fixtures');
 const START_TIMEOUT_MS = 30000;
 
+// Every app process this file starts, until it has exited: afterAll kills
+// and awaits whatever is left (e.g. one that timed out while starting, or a
+// test that failed before its afterEach could stop it), so no process or pipe
+// keeps Jest from exiting.
+const running = new Set();
+
 // Starts `node <script>` and resolves with the address it reports in its
 // "Server running on <address>:<port>" line.
 function startApp(script, env) {
@@ -19,6 +25,8 @@ function startApp(script, env) {
     cwd: NO_ENV_FILE_DIR,
     env: { PATH: process.env.PATH, ...env },
   });
+  running.add(child);
+  child.once('exit', () => running.delete(child));
   return new Promise((resolve, reject) => {
     let output = '';
     const timer = setTimeout(() => {
@@ -44,12 +52,22 @@ function startApp(script, env) {
 
 function stop(child) {
   return new Promise((resolve) => {
-    if (child.exitCode !== null) return resolve();
+    if (child.exitCode !== null || child.signalCode !== null) {
+      running.delete(child);
+      return resolve();
+    }
     child.removeAllListeners('exit');
-    child.on('exit', resolve);
+    child.on('exit', () => {
+      running.delete(child);
+      resolve();
+    });
     child.kill('SIGKILL');
   });
 }
+
+afterAll(async () => {
+  await Promise.all([...running].map(stop));
+});
 
 function getStatus(port, urlPath) {
   return new Promise((resolve, reject) => {
