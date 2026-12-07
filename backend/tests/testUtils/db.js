@@ -61,4 +61,25 @@ async function forceCloseDatabase(dropTimeoutMs = 10000) {
   }
 }
 
-module.exports = { connect, clearDatabase, closeDatabase, forceCloseDatabase };
+// Counts the bytes the memory server's mongod writes to its stdout/stderr
+// pipe from now until stop(), which returns the count (null when the tests
+// use the fallback MongoDB, which has no such pipe).
+function countMongodOutput() {
+  const proc = mongod && mongod.instanceInfo && mongod.instanceInfo.instance && mongod.instanceInfo.instance.mongodProcess;
+  if (!proc) return { stop: () => null };
+  let bytes = 0;
+  const count = (chunk) => {
+    bytes += chunk.length;
+  };
+  proc.stdout.on('data', count);
+  proc.stderr.on('data', count);
+  return {
+    stop() {
+      proc.stdout.off('data', count);
+      proc.stderr.off('data', count);
+      return bytes;
+    },
+  };
+}
+
+module.exports = { connect, clearDatabase, closeDatabase, forceCloseDatabase, countMongodOutput };
