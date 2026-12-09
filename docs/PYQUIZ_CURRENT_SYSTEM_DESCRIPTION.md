@@ -125,7 +125,7 @@ Backend test files live in `backend/tests/`, and browser tests in `e2e/tests/`.
 | NFR-6 | **Operational exposure:** in production, `/metrics` requires a bearer token and `/api-docs` is off unless explicitly enabled. | §12 | `productionExposure.test.js` |
 | NFR-7 | **Browser hardening:** a Content-Security-Policy without inline scripts; no page produces CSP violations. | §12 | `productionExposure.test.js`, all Playwright tests (fixture) |
 | NFR-8 | **Maintainability and consistency:** layered backend (routes → controllers → services → repositories → models); API documentation kept in sync with the real routes; one error shape for every error response; one user lookup per request. | §8, §11, §12 | `swagger.test.js`, `errorShapes.test.js`, `singleLookup.test.js`, `errors.spec.js` |
-| NFR-9 | **Usability and accessibility:** responsive layout, light/dark themes, keyboard operability, and reduced-motion support. | §14 | `smoke.spec.js` (theme); TODO(author): no automated accessibility test exists |
+| NFR-9 | **Usability and accessibility:** responsive layout, light/dark themes, keyboard operability, and reduced-motion support. | §14 | `smoke.spec.js` (theme), `motion.spec.js` (reduced motion), `contrast.spec.js` (hover contrast), `quizFlow.spec.js` (screen-reader announcement), `adminLayout.spec.js` (phone layout); TODO(author): no full accessibility audit (e.g. axe) has been run |
 | NFR-10 | **Performance:** measured on one local machine only (Section 18.1); no production capacity target has been defined. | §18.1 | `backend/scripts/benchmark.js`; TODO(author): define a target if the thesis needs one |
 
 ## 5. System Functionality
@@ -424,9 +424,32 @@ without an account). A test checks every collection with a `userId` field after 
 The admin area has its own login page and its own session (Section 12). It supports three areas of
 work.
 
+**The admin shell.** Every admin page uses the learner app's layout: a sidebar (Add a question,
+Questions, Users, Messages, View the site, Log out) with the current page marked by
+`aria-current`, a top bar with the page title and the theme toggle, a skip link, and the same
+slide-out drawer on narrow screens. Tables scroll inside their own card, so no admin page scrolls
+sideways on a phone. Each list shows its total ("47 questions", "12 questions match") and "Page 1
+of 5".
+
 **Question management.**
-- List questions with filters, and view any question in full.
-- Add, edit and delete questions.
+- List questions with topic and difficulty filters (applied when changed, with "Clear filters").
+  Every production question has the same prompt, so each row shows the question's id (with a copy
+  button) and the first line of its code.
+- **Find by id** opens any question, on any page, in the edit panel. A malformed id ("A question id
+  is 24 characters, 0-9 and a-f.") or an unknown one gets an inline message.
+- **The edit panel** opens over the list as a modal dialog (`role="dialog"`) that says which id it
+  is editing. Escape, Cancel, its close button or a click outside close it, and focus returns to
+  the Edit button.
+- **Add and edit forms:** one click on an option makes it the answer (typing still works), with a
+  warning when the answer matches no option or two options are the same. Secondary topics are
+  checkboxes, with the primary topic's box disabled.
+- **Misconception tags:** both forms have one row per wrong option, to pick a misconception from
+  the concept graph and/or write short feedback (Section 5.14). When an edit would drop a tag (its
+  option was changed or removed, or became the answer), the form warns on the page and asks before
+  saving.
+- **Errors on the page:** validation and server errors appear in inline status lines, not
+  `alert()` dialogs. A confirmation dialog remains only for deleting a question, banning or
+  unbanning, dropping a tag and logging out.
 - The primary topic must be from the canonical list, and secondary topics may not repeat it.
 - The correct answer must always be one of the options.
 - Deleting a question also deletes users' answered-question records for it.
@@ -435,6 +458,10 @@ work.
 immediately (Section 12).
 
 **Contact messages.** A paginated, read-only list of submitted messages.
+
+Browser tests: `adminLayout.spec.js` (shell, phone layout, edit panel, inline errors),
+`adminFind.spec.js`, `adminForms.spec.js` (answer picker, topic checkboxes, filters and totals,
+sign-in) and `distractors.spec.js` (tags).
 
 ### 5.13 Other Features
 
@@ -698,31 +725,35 @@ flowchart LR
 
 The frontend is served at `https://pyquiz.picsartacademy.am` and calls the API on a different
 host, `https://api-pyquiz.picsartacademy.am` (the production default in `frontend/app.js`). The
-production deployment checklist is maintained in `docs/AUDIT.md`. It covers HTTPS, all required
-environment variables, database migrations and a post-deploy smoke test.
+production steps are `docs/DEPLOY_RUNBOOK.md`: the database conversion (done on 2026-10-01) and,
+in its section 9, putting the code on the server. That section records the server as checked on
+2026-11-30:
+- one Ubuntu 24.04 server; **nginx** terminates HTTPS for both hosts and forwards to the backend on
+  `127.0.0.1:7498` and the frontend on `127.0.0.1:7499` (one proxy hop, so `TRUST_PROXY=1`);
+- both applications run under **pm2** and listen only on `127.0.0.1` (`HOST`, Section 12);
+- **Node.js 22.22.0**, and **MongoDB 8.0.11** on the same server, with authorization enabled;
+- no Redis in production (`REDIS_URL` is left unset).
+
+The new code is not deployed yet: the site reopens once the owner has followed section 9.
 
 ```mermaid
 flowchart TB
   User["User's browser"]
-  subgraph FE["pyquiz.picsartacademy.am"]
-    FEApp["Frontend server<br/>(node frontend/app.js)"]
+  subgraph Server["Production server (Ubuntu 24.04)"]
+    Proxy["nginx<br/>TLS for both hosts, one hop"]
+    FEApp["Frontend server under pm2<br/>(frontend/app.js, 127.0.0.1:7499)"]
+    BEApp["Backend API under pm2<br/>(dist/server.js, 127.0.0.1:7498)"]
+    DB[("MongoDB 8.0.11<br/>127.0.0.1:27017")]
+    Proxy -- "pyquiz.picsartacademy.am" --> FEApp
+    Proxy -- "api-pyquiz.picsartacademy.am" --> BEApp
+    BEApp --> DB
   end
-  subgraph BE["api-pyquiz.picsartacademy.am"]
-    Proxy["Reverse proxy / TLS termination<br/>TODO(author): confirm product and hop count"]
-    BEApp["Backend API<br/>(npm run prod → dist/server.js)"]
-    Proxy --> BEApp
-  end
-  DB[("MongoDB<br/>TODO(author): hosting (e.g. Atlas?) and region")]
   SMTP["Gmail SMTP"]
-  User -- "HTTPS: pages, scripts" --> FEApp
-  User -- "HTTPS: /api/v1 (credentialed CORS)" --> Proxy
-  BEApp --> DB
+  User -- "HTTPS: pages, scripts; /api/v1 (credentialed CORS)" --> Proxy
   BEApp --> SMTP
 ```
 
-TODO(author): describe the actual hosting environment (provider, server/container setup, reverse
-proxy, process manager, whether Redis is used in production). None of this is recorded in the
-repository.
+TODO(author): the hosting provider and the server's size, which the repository doesn't record.
 
 ### 8.2 Starting a session and answering a question
 
@@ -756,7 +787,8 @@ sequenceDiagram
 ## 9. Technology Stack
 
 **Backend**
-- Node.js with Express 4; MongoDB through Mongoose.
+- Node.js with Express 4; MongoDB through Mongoose. CI and the production server use Node.js
+  22.22.0 and MongoDB 8.0.11 (Section 13).
 - `jsonwebtoken` (sessions), `cookie-parser`, `bcryptjs` (password hashing, cost factor 10).
 - Zod (request validation), Helmet (security headers and CSP), `cors`, `express-rate-limit`.
 - Nodemailer with a Gmail SMTP account (password-reset and contact emails).
@@ -1080,41 +1112,73 @@ allows 1 MB so that an oversized photo gets a readable "Image is too large" erro
   requests. Please try again later."
 - **Error messages:** intentional application errors keep their message. Anything else becomes a
   generic "Internal server error", so internal details never reach the client.
-- Logs are structured (Pino), with credentials, cookies and CSRF headers redacted. MongoDB
-  connection strings are redacted in startup and error messages.
+- Logs are structured (Pino), with credentials, cookies and CSRF headers redacted, and reset keys
+  removed from logged URLs. MongoDB connection strings are redacted in startup and error messages.
+- **Client IP in the request log.** Each request line carries `ip`: Express's `req.ip`, the client
+  address as resolved through `TRUST_PROXY`. Behind a reverse proxy the connection's
+  `remoteAddress` is always the proxy itself, so `ip` is the field that shows the visitor
+  (`backend/config/requestLog.js`, `requestLog.test.js`).
+- **Log output per environment** (`backend/config/logger.js`): pretty-printed by `pino-pretty` in
+  development, plain JSON lines in production, and plain JSON lines with no worker thread under
+  `NODE_ENV=test` (Jest), because pino-pretty's worker kept Jest from exiting after the tests had
+  passed (`logger.test.js`).
+- **Listen address.** Both applications read an optional `HOST` (validated: a host name or IP
+  address, no scheme or port; an invalid value stops startup). Unset, they listen on every
+  interface as before; behind a proxy, `HOST=127.0.0.1` makes them reachable only through it
+  (`backend/config/listenAddress.js`, `listenHost.test.js`).
 - `/healthz` and `/readyz` support process managers and orchestrators.
 
 ## 13. Testing
 
-**Backend.** The backend has **317 automated tests in 39 test suites** (Jest and Supertest against a
-real MongoDB, via `mongodb-memory-server` or a local test database), all passing. Before this
-remediation work began, it had 89 tests in 9 suites.
+**Backend.** The backend has **391 automated tests in 46 test suites** (Jest and Supertest against a
+real MongoDB, via `mongodb-memory-server` or a local test database), all passing in CI (run
+47895080869, 2026-12-07, Node 22.22.0, MongoDB 8.0.11). Before this remediation work began, it had
+89 tests in 9 suites.
 
-**Frontend.** A Playwright suite in `e2e/` has **23 browser tests**, all passing:
-- **7 smoke tests:** guest quiz, login and logout, a Classic quiz, the Daily Challenge, the theme
-  toggle, the About page, and CSRF recovery after a reload;
-- **5 tests** that the frontend's validation matches the server's;
-- **1 test** that the dashboard's two accuracy measures are labelled and filled separately;
-- **1 test** that an admin page returns to the admin login when the session ends mid-page;
-- **2 tests** that rate-limit errors reach the page with their real message;
-- **3 tests** that topics are sent as stable ids and shown by name, including filtering by "Names,
-  Mutability & Identity" (the comma bug);
-- **1 test** that the admin forms save, load and change misconception tags, warning before an edit
-  drops one;
-- **3 tests** that the Python version note and the author hint appear.
+**Frontend.** A Playwright suite in `e2e/` has **63 browser tests in 21 files**, run in each
+browser: in CI 63 in Chromium, 63 in Firefox and 63 in WebKit (189 in all), locally 63 in Google
+Chrome. All pass (CI run 47895080869, 2026-12-07; one Firefox test passed on its retry, see "Known
+page-load flakes" below). By area:
+- **7 smoke tests** (`smoke.spec.js`): guest quiz, login and logout, a Classic quiz, the Daily
+  Challenge, the theme toggle, the About page, and CSRF recovery after a reload;
+- **6 tests** that the frontend's validation matches the server's (`validation.spec.js`);
+- **4 tests** of the quiz flow (`quizFlow.spec.js`): Next in Classic and Blitz, the reveal after
+  the last wrong attempt, a correct retry, and the screen-reader announcement of each result;
+- **12 admin-panel tests** (`admin`, `adminFind`, `adminForms`, `adminLayout`): the session ending
+  mid-page, find by id, the answer picker, topic checkboxes, filters and totals, sign-in, the
+  shell on every page and on a phone, the edit panel, and inline errors (Section 5.12);
+- **1 test** that the admin forms save, load and change misconception tags (`distractors.spec.js`);
+- **4 tests** that topics are sent as stable ids and shown by name, including filtering by "Names,
+  Mutability & Identity" (the comma bug) (`topics.spec.js`);
+- **9 tests** of request handling (`latestRequest`, `leavingPage`, `corsReporting`): a late
+  response never replaces a newer one, leaving a page is not an error, and CORS blocks are
+  reported;
+- **4 tests** of paging (`listPaging.spec.js`) and **2 tests** that rate-limit errors reach the
+  page with their real message (`errors.spec.js`, on servers of their own);
+- **5 tests** of accessibility details: hover contrast of at least 4.5:1 (`contrast.spec.js`) and reduced-motion support (`motion.spec.js`);
+- **9 tests** of rendering: inline code and line breaks in explanations (`inlineCode`,
+  `rendering`), the Python version note and author hint (`pythonVersion`), the favicon
+  (`favicon`), and the dashboard's two accuracy measures (`dashboard`).
 
 It runs against its own backend, frontend and a disposable local database, and fails on any
-Content-Security-Policy violation or page error.
+Content-Security-Policy violation or page error. It runs with the browser's reduced-motion
+preference on (`reducedMotion: 'reduce'` in `e2e/playwright.config.js`): with smooth scrolling,
+WebKit sometimes clicked beside a button that was still scrolling. `motion.spec.js` checks the
+default-motion styles separately.
 
 **Coverage** (`npm run test:coverage`, measured over all runtime backend code: everything except
 the one-off `scripts/` and `database/` tools):
 
-| | Before (commit `d8ad91e`, 89 tests) | Now (317 tests) |
+| | Before (commit `d8ad91e`, 89 tests) | Now (`ebd07fa`, 391 tests) |
 |---|---|---|
-| Lines | 77.69% | 90.78% |
-| Branches | 50.39% | 76.45% |
-| Statements | 77.19% | 90.55% |
-| Functions | 72.57% | 91.51% |
+| Lines | 77.69% | 90.95% |
+| Branches | 50.39% | 76.92% |
+| Statements | 77.19% | 90.79% |
+| Functions | 72.57% | 92.09% |
+
+The "Now" column was measured on 2026-12-09 on the owner's laptop (Node 24.22.0). In that run one
+test, the general rate-limit test in `errorShapes.test.js` (1,000 sequential requests), exceeded
+its 30 s timeout under coverage instrumentation; it passes without coverage, locally and in CI.
 
 Both columns use the same coverage configuration, so they measure the same set of files. The
 least-covered code is the unused BullMQ email queue (0%) and the Redis-only caching code, which the
@@ -1210,10 +1274,14 @@ bar. Application pages use a left sidebar, which becomes a slide-out drawer on n
 - The current page is marked with `aria-current`.
 - Status changes are announced through `aria-live` regions.
 - Interactive elements have visible `:focus-visible` outlines.
-- Animations, including the end-of-quiz confetti, are skipped under `prefers-reduced-motion`.
+- Animations, including the end-of-quiz confetti, and smooth scrolling are skipped under
+  `prefers-reduced-motion`; `motion.spec.js` checks the scrolling in both cases.
+- Hovered primary buttons keep a text contrast of at least 4.5:1 in both themes, and so does the
+  hovered active sidebar link in the dark theme (`contrast.spec.js`).
 
-TODO(author): no automated accessibility audit (for example axe or Lighthouse) has been run. Add
-one if the thesis makes claims beyond the practices listed here.
+TODO(author): no full automated accessibility audit (for example axe or Lighthouse) has been run;
+the browser tests check only the specific points above. Add one if the thesis makes claims beyond
+the practices listed here.
 
 **Responsive layout.** Quiz cards, dashboard tiles, the leaderboard and the navigation adapt at
 defined breakpoints.
@@ -1342,7 +1410,8 @@ No study has been run yet, and no results exist.
   the code. Enabling `checkJs` currently reports 1,564 errors.
 - **No email verification, no two-factor authentication, and fixed one-hour sessions** with no
   silent renewal.
-- **No automated accessibility testing**, and browser tests cover only the flows in Section 13.
+- **No full accessibility audit.** Browser tests check reduced motion, hover contrast and the
+  screen-reader announcement of quiz results only, and cover only the flows in Section 13.
 - **Performance measured only locally** (Section 18.1).
 
 ## 20. Future Development
@@ -1363,7 +1432,8 @@ These are proposals; none exists in the codebase today.
   gradually.
 - **Account security.** Email verification, optional two-factor authentication, and session
   renewal.
-- **Accessibility testing** in the Playwright suite, and broader browser-test coverage.
+- **A full accessibility audit** (e.g. axe) in the Playwright suite, and broader browser-test
+  coverage.
 - **Social features,** such as class groups with their own leaderboards.
 - **Progress export.**
 - **An AI-assisted interview mode**, as a research direction. It would require choosing and
@@ -1384,9 +1454,9 @@ provides:
   tagged wrong answer recorded from now on;
 - account management and an admin panel.
 
-Its security measures are described in Section 12. Its behaviour is covered by 317 backend tests
-(90.78% line and 76.45% branch coverage) and 23 browser tests, and every seed question's answer is
-checked against its snippet's real output (Section 13).
+Its security measures are described in Section 12. Its behaviour is covered by 391 backend tests
+(90.95% line and 76.92% branch coverage) and 63 browser tests, run in Chromium, Firefox and WebKit,
+and every seed question's answer is checked against its snippet's real output (Section 13).
 
 Its main limitations are the small question bank, answers being readable in Study mode, a typecheck
 step that does not type-check, and an email queue that is not yet wired up (Section 19). The

@@ -594,5 +594,6 @@ The nginx headers from 9.3 can stay; the old code ignores them. To undo them any
 - Close the tunnel (Ctrl-C in its terminal) and `unset PYQUIZ_URI`.
 - Keep both backups (2026-09-30 and the pre-deploy one) until v2 has run for a while.
 - **Still open after reopening:** misconception tags for the 98 production-only questions (they
-  need reviewed proposals; `docs/FIX_PLAN.md`), and the remaining content fixes listed in
-  `docs/FIX_PLAN.md`, M4.
+  need reviewed proposals; `docs/CONTENT_FIXES.md` §5), and the second round of content fixes,
+  `docs/CONTENT_FIXES.md` §6 (`contentFixes2.json` and `contentFixes3.json`, applied with
+  `applyContentFixes.js --fixes …` once approved).

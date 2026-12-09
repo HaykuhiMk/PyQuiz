@@ -1,5 +1,42 @@
 # Fix plan — resumption document
 
+## Current status (2026-12-09)
+
+**This block supersedes every older status statement below.** The "not merged", "not pushed" and
+"Deployment preparation is paused" lines further down describe September and October 2026 and are
+kept as history only.
+
+**Done, merged into `main` (CI green on `main` at `ebd07fa`, run 47892537420):**
+- `fix/review-weaknesses` (audit remediation, 2026-09-30), and `fix/real-data-audit` (concept
+  graph, production conversion runbook, real-data audit fixes, 2026-10-01).
+- **Production database** (by the owner): converted to v2 on 2026-10-01, emails lowercased, the
+  first round of content fixes (`contentFixes.json`, 20 questions) applied; READY TO REOPEN, with a
+  final backup (`DEPLOY_RUNBOOK.md` §9).
+- `qa/v2.1` (2026-10-02): the v2.1 QA fixes, cross-browser bugs, rate-limit tests on servers of
+  their own, CI with Playwright in Chromium, Firefox and WebKit.
+- `fix/admin-ui` (2026-11-27): the admin app shell, side-panel editing, click-to-pick answers, topic
+  checkboxes, list totals, inline errors.
+- `chore/local-setup` (2026-11-30); `chore/deps-audit-fix`, `chore/nodemailer-upgrade`,
+  `chore/node-22`, `feat/host-and-client-ip` and `docs/deploy-runbook` (2026-12-04): Node 22.22.0
+  and MongoDB 8.0.11 in CI, the optional `HOST` listen address, the client IP in the request log,
+  and `DEPLOY_RUNBOOK.md` §9 for the production server.
+- `ci/pin-ubuntu-2404` (2026-12-07): every CI job on `ubuntu-24.04`; the logger has no pino-pretty
+  worker under `NODE_ENV=test`, so Jest exits.
+- Two e2e flake fixes on `main` (2026-12-07, `3a61ebc`, `ebd07fa`).
+- Measured on 2026-12-09: 391 backend tests in 46 suites; 63 Playwright tests per browser. Detail
+  in `PYQUIZ_CURRENT_SYSTEM_DESCRIPTION.md` §13.
+
+**Open:**
+1. **Content, round 2** (`CONTENT_FIXES.md` §6): proposed, not approved. `contentFixes2.json`
+   (13 questions, marked to fix before reopening, 3 of them seed questions whose change must also
+   go into `questions.json`) and `contentFixes3.json` (26). Rehearsed on a throwaway copy only.
+   Also still open: misconception tags for the 98 production-only questions (§5 there).
+2. **Deploy** (`DEPLOY_RUNBOOK.md` §9): the owner puts `main` on the server (nginx, pm2 as
+   `haykuhi`, `HOST=127.0.0.1`, `TRUST_PROXY=1`) and reopens the site. Not done yet.
+3. **Docs and thesis:** `FINAL_REPORT.md` describes the state at `3f0ec00` and needs a rewrite;
+   the `TODO(author)` items in `PYQUIZ_CURRENT_SYSTEM_DESCRIPTION.md` (title, Related Work,
+   Pedagogical Background, user study, hosting details) are the owner's.
+
 Resumption document for the `fix/review-weaknesses` audit/remediation task, written so a fresh
 session can do the remaining work (Phase 6) without the conversation that produced Phases 0–5.
 Branch: `fix/review-weaknesses`. Last updated after the password-trimming fix (2026-09-30); the
