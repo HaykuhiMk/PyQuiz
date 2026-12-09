@@ -27,12 +27,17 @@ kept as history only.
   in `PYQUIZ_CURRENT_SYSTEM_DESCRIPTION.md` §13.
 
 **Open:**
-1. **Content, round 2** (`CONTENT_FIXES.md` §6): proposed, not approved. `contentFixes2.json`
-   (13 questions, marked to fix before reopening, 3 of them seed questions whose change must also
-   go into `questions.json`) and `contentFixes3.json` (26). Rehearsed on a throwaway copy only.
-   Also still open: misconception tags for the 98 production-only questions (§5 there).
-2. **Deploy** (`DEPLOY_RUNBOOK.md` §9): the owner puts `main` on the server (nginx, pm2 as
-   `haykuhi`, `HOST=127.0.0.1`, `TRUST_PROXY=1`) and reopens the site. Not done yet.
+1. **Content, round 2** (`CONTENT_FIXES.md` §6):
+   - **Part 1, `contentFixes2.json` (13 questions): approved on 2026-12-09**, unchanged, and
+     scheduled for the deploy: applied before the apps start (`DEPLOY_RUNBOOK.md` 9.3b). The seed
+     file has its 3 seed changes (C-09, C-13, C-14). Rehearsed again on 2026-12-09 on a throwaway
+     copy.
+   - **Part 2, `contentFixes3.json` (26 questions, plus C-09's explanation): still open**,
+     proposed, for after reopening.
+   - Also still open: misconception tags for the 98 production-only questions (§5 there).
+2. **Deploy** (`DEPLOY_RUNBOOK.md` §9): the owner applies round 2 part 1 (9.3b), puts `main` on
+   the server (nginx, pm2 as `haykuhi`, `HOST=127.0.0.1`, `TRUST_PROXY=1`) and reopens the site.
+   Not done yet.
 3. **Docs and thesis:** `FINAL_REPORT.md` describes the state at `3f0ec00` and needs a rewrite;
    the `TODO(author)` items in `PYQUIZ_CURRENT_SYSTEM_DESCRIPTION.md` (title, Related Work,
    Pedagogical Background, user study, hosting details) are the owner's.

@@ -109,20 +109,27 @@ print something and then raise, so there are no other violations. The seed quest
   close to `inheritance.super-means-parent-class`; decide when the 98 production-only questions
   get their tag proposals.
 
-## 6. Second round: the v2.1 QA content findings (proposed, not approved)
+## 6. Second round: the v2.1 QA content findings (part 1 approved)
 
 **Source:** the content findings C-01 to C-37 of the v2.1 QA. They were found on `pyquiz_qa`, an
 exact local copy of production after the first round.
 
-**Status:** proposed. Nothing has been applied to production or to any database that is kept.
+**Status:**
+- **Part 1, `contentFixes2.json` (13 questions): approved by the owner on 2026-12-09**, all 13,
+  unchanged. Scheduled for the deploy: applied before the apps start, in `DEPLOY_RUNBOOK.md` 9.3b.
+- **Part 2, `contentFixes3.json` (26 questions, plus C-09's explanation):** still open, proposed,
+  for after reopening. Its C-09 entry (added 2026-12-09) makes the explanation's last line name the
+  error as the new answer does: "Hence the error: `TypeError: 'int' object is not iterable`".
+- Nothing has been applied to production or to any database that is kept.
 
-**The data:** two files in the first round's format, each approved and applied on its own. No
-question is in both, so they can be applied in either order.
+**The data:** two files in the first round's format, each approved and applied on its own. Only
+C-09 is in both, and each file changes different fields of it (`contentFixes2.json` its options
+and answer, `contentFixes3.json` its explanation), so they can be applied in either order.
 
 | File | Questions | What |
 |---|---|---|
 | `backend/database/contentFixes2.json` | 13 | **To fix before reopening:** the 5 majors (C-01, C-02, C-03, C-05, C-06) and every "answer stands out by its format" item (C-03, C-09, C-13 to C-19). |
-| `backend/database/contentFixes3.json` | 26 | The rest: wording and error naming (C-04, C-07, C-08, C-10 to C-12), difficulty labels (C-20 to C-27), typos and weak distractors (C-28 to C-37). |
+| `backend/database/contentFixes3.json` | 26 + C-09 | The rest: wording and error naming (C-04, C-07, C-08, C-10 to C-12), difficulty labels (C-20 to C-27), typos and weak distractors (C-28 to C-37); and C-09's explanation, to match its new answer. |
 
 `tmp/content-fixes2-review.md` (not committed) shows the 13 of `contentFixes2.json` side by side,
 for review.
@@ -163,6 +170,15 @@ after the second round, run the dry runs of `contentFixes2.json` and `contentFix
 - **Tags:** none is lost (39 tag entries throughout).
 - **A second run** of either file changes nothing.
 - **The rehearsal copy** was dropped.
+- **Again on 2026-12-09, after part 1's approval and with C-09 in `contentFixes3.json`:** on a
+  throwaway restore of `pyquiz-with-content-fixes.gz` (the newest backup):
+  - `contentFixes2.json`: the dry run planned 13 to apply, 0 unexpected; `--apply` applied 13 of
+    13, every fixed question passing the validators; a second dry run planned 0; all 145 questions
+    passed `verify-questions --require-checked` on Python 3.9.6 and 3.14.7; the migration dry run
+    said READY TO REOPEN with no WARN (39 tags stored);
+  - then `contentFixes3.json`: 27 to apply, 0 unexpected; applied 27 of 27; a second dry run of
+    each file planned 0; 145 of 145 on both versions again; READY TO REOPEN, no WARN.
+  - The copy was dropped.
 
 **Before reopening: 13 questions,** the whole of `contentFixes2.json`. They are marked **Yes**
 below.
@@ -170,8 +186,10 @@ below.
 **Seed questions:** 3 entries are seed questions (C-09, C-13, C-14: ids `67c45ba3…`), all in
 `contentFixes2.json`. When that file is approved, the same change goes into
 `backend/database/questions.json` in the same commit. Otherwise `scripts/syncSeedQuestions.js`
-would put the old text back in local and dev databases (production isn't affected). Not done yet.
-`contentFixes3.json` touches no seed question.
+would put the old text back in local and dev databases (production isn't affected). Done with the
+approval (2026-12-09): the seed file has exactly `contentFixes2.json`'s new options, and C-09's new
+answer. `contentFixes3.json` touches one seed question, C-09's explanation: when that file is
+approved, the same change goes into the seed file in the same commit.
 
 **Corrections to the QA report:**
 - **C-08** (`67e2d8e1…`): its answer `StopIteration: 25` is one of the rule's older forms (it
@@ -201,6 +219,7 @@ values are in the JSON; the table summarizes them.
 | `67e2b6def5addb214fc6a7e5` | C-04 | no (`contentFixes3.json`) | code, options, answer, explanation | The code printed the word "Error", which collides with the "Error" option meaning the program raises. It now prints "Caught". |
 | `67e2e978f5addb214fc6a819` | C-07 | no (`contentFixes3.json`) | explanation | The explanation called a bare super() "incomplete syntax"; it is valid and only creates an unused proxy. |
 | `67e2d8e1f5addb214fc6a7f4` | C-08 | no (`contentFixes3.json`) | explanation | The explanation said foo() "is executed and immediately returns"; calling foo() only creates the generator. (The answer form "StopIteration: 25" is one of the rule's older forms, valid for a snippet that prints nothing, so it stays.) |
+| `67c45ba322943ce7acd24d22` | C-09 (seed) | no (`contentFixes3.json`) | explanation | The last line quoted the old answer form ("'int' object is not iterable."); it now names the error as the new answer does: `TypeError: 'int' object is not iterable`. |
 | `67e038e335e5165a41bbb396` | C-10 | no (`contentFixes3.json`) | explanation | The explanation quoted Python 3.9's UnboundLocalError message; newer versions word it differently. |
 | `67e03cef35e5165a41bbb3a2` | C-11 | no (`contentFixes3.json`) | explanation | "Python raises an error" was vague: it is a SyntaxError at compile time, so nothing is printed. |
 | `67e04c00be7a85e233ca8161` | C-12 | no (`contentFixes3.json`) | explanation | The explanation did not name the error. |

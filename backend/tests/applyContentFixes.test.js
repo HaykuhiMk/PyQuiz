@@ -140,9 +140,16 @@ describe('scripts/applyContentFixes.js', () => {
 const SECOND_ROUND = { 'contentFixes2.json': fixes2, 'contentFixes3.json': fixes3 };
 
 // The given second-round questions as they are once the first round is applied.
+// A question in both files (C-09) is one document holding both files' expected
+// values.
 async function insertRound2Current(list) {
+  const byId = new Map();
+  for (const f of list) {
+    const seen = byId.get(f.id);
+    byId.set(f.id, seen ? { ...f, expect: { ...seen.expect, ...f.expect }, set: { ...seen.set, ...f.set } } : f);
+  }
   await questions().insertMany(
-    list.map((f) => {
+    [...byId.values()].map((f) => {
       const options = f.expect.options || f.set.options || ['a', 'b'];
       const kept = (f.set.options || options).filter((o) => options.includes(o));
       return {
@@ -163,10 +170,14 @@ async function insertRound2Current(list) {
 }
 
 describe('the second-round files', () => {
-  it('split the 39 questions 13 / 26, with no question in both', () => {
-    expect([fixes2.length, fixes3.length]).toEqual([13, 26]);
+  it('split the 39 questions 13 / 26; only C-09 is in both, with different fields in each', () => {
     const ids3 = new Set(fixes3.map((f) => f.id));
-    expect(fixes2.filter((f) => ids3.has(f.id))).toEqual([]);
+    const both = fixes2.filter((f) => ids3.has(f.id));
+    expect(both.map((f) => f.ref)).toEqual(['C-09 (seed)']);
+    expect([fixes2.length, fixes3.length - both.length]).toEqual([13, 26]);
+    const in3 = fixes3.find((f) => f.id === both[0].id);
+    expect(Object.keys(in3.set)).toEqual(['explanation']);
+    expect(Object.keys(both[0].set)).not.toContain('explanation');
   });
 
   it('apply in either order', async () => {
@@ -180,6 +191,21 @@ describe('the second-round files', () => {
       await mongoose.connection.db.dropDatabase();
     }
   }, 60000); // eight script runs
+
+  // Approved fixes to seed questions go into database/questions.json in the
+  // same commit, or syncSeedQuestions.js would put the old text back in local
+  // and dev databases (docs/CONTENT_FIXES.md section 6).
+  it('the seed file has the approved fixes to seed questions (C-09, C-13, C-14)', () => {
+    const seed = require('../database/questions.json');
+    const seedFixes = fixes2.filter((f) => /\(seed\)/.test(f.ref));
+    expect(seedFixes.map((f) => f.ref.split(' ')[0])).toEqual(['C-09', 'C-13', 'C-14']);
+    for (const fix of seedFixes) {
+      const matches = seed.filter((q) => Object.entries(fix.set).every(([field, value]) => JSON.stringify(q[field]) === JSON.stringify(value)));
+      expect({ ref: fix.ref, matches: matches.length }).toEqual({ ref: fix.ref, matches: 1 });
+      const stale = seed.filter((q) => Object.entries(fix.expect).every(([field, value]) => JSON.stringify(q[field]) === JSON.stringify(value)));
+      expect({ ref: fix.ref, stale: stale.length }).toEqual({ ref: fix.ref, stale: 0 });
+    }
+  });
 });
 
 describe.each(Object.entries(SECOND_ROUND))('scripts/applyContentFixes.js --fixes %s', (name, list) => {

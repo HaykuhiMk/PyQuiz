@@ -1,5 +1,5 @@
 {
-  "_comment": "Second round of content fixes for production questions, part 2 of 2: the other 26 questions from the v2.1 QA (wording, error naming, difficulty labels, typos and weak distractors; docs/CONTENT_FIXES.md section 6). Proposed, NOT yet approved. Independent of contentFixes2.json (no question is in both). For each question: the fields that change, with the value expected now (expect, read from an exact local copy of production after the first round) and the new value (set). Applied by backend/scripts/applyContentFixes.js --fixes contentFixes3.json. Question content only.",
+  "_comment": "Second round of content fixes for production questions, part 2 of 2: the other 26 questions from the v2.1 QA (wording, error naming, difficulty labels, typos and weak distractors; docs/CONTENT_FIXES.md section 6). Proposed, NOT yet approved. Independent of contentFixes2.json: only C-09 is in both, and the two files change different fields of it (contentFixes2.json its options and answer, this file its explanation), so they apply in either order. For each question: the fields that change, with the value expected now (expect, read from an exact local copy of production after the first round) and the new value (set). Applied by backend/scripts/applyContentFixes.js --fixes contentFixes3.json. Question content only.",
   "fixes": [
     {
       "id": "67e2b6def5addb214fc6a7e5",
@@ -64,6 +64,17 @@
       },
       "set": {
         "explanation": "📌 foo() contains yield, so it is a generator function: calling foo() only creates a generator.\n📌 next() starts it, and the first statement is return 25. Returning from a generator ends it with StopIteration carrying the returned value, StopIteration(25).\n📌 Nothing was yielded, so next() raises StopIteration: 25 and print never runs. The yield 1 after the return is never reached.\n📌 Output: StopIteration: 25"
+      }
+    },
+    {
+      "id": "67c45ba322943ce7acd24d22",
+      "ref": "C-09 (seed)",
+      "reason": "The explanation's last line quoted the old answer form; it now names the error as the new answer does (contentFixes2.json changed the answer to \"Error: 'int' object is not iterable\").",
+      "expect": {
+        "explanation": "📌 In Python, `for i in x` requires `x` to be an iterable (like a list, string, or tuple). \n📌 Since `x` is an `int`, it is not iterable, causing a `TypeError`.\n📌 Correcting this would require converting `x` to a string (`str(x)`) or a list of digits.\n📌 Hence, the error message: `'int' object is not iterable.`"
+      },
+      "set": {
+        "explanation": "📌 In Python, `for i in x` requires `x` to be an iterable (like a list, string, or tuple). \n📌 Since `x` is an `int`, it is not iterable, causing a `TypeError`.\n📌 Correcting this would require converting `x` to a string (`str(x)`) or a list of digits.\n📌 Hence the error: `TypeError: 'int' object is not iterable`"
       }
     },
     {
