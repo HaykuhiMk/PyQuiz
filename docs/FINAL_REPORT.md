@@ -1,5 +1,8 @@
 # PyQuiz audit and remediation — Final report
 
+> **Historical (2026-12-09):** this report describes the state at `3f0ec00` (September 2026) and is
+> superseded by the "Current status" block at the top of `docs/FIX_PLAN.md`.
+
 Branch `fix/review-weaknesses`: 41 commits from `d8ad91e` (Phase 0 audit) to `da72857`, plus the
 documentation commit that brings this report up to date. The branch has **not** been merged, and nothing has been deployed. All
 migrations and scripts have been run only against the local development database, never against
