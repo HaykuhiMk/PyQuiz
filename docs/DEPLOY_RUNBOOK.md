@@ -236,23 +236,8 @@ Don't reopen until every box is ticked.
       correct) passed;
     - the runbook's dry run said READY TO REOPEN with no WARN.
 
-- [ ] **v2 deployed** (`TODO(author)`: how the app is deployed and started on the server, e.g. the
-  process manager):
-  - code at the deployed v2 commit; `cd backend && npm ci && npm run build`; start with
-    `npm run prod` (`NODE_ENV=production`). The frontend is served by `frontend/app.js`.
-  - **Backend `.env`:** keys from `backend/env.example`.
-    - Keep these from the old site: `MONGO_URI` (or rename it to `MONGODB_URI`), `PORT`,
-      `CLIENT_URI` (the frontend origin, now the **only** CORS origin in production), `API_URI`,
-      `JWT_SECRET`, `EMAIL_USER`, `EMAIL_PASS`.
-    - **New:** `DAILY_CHALLENGE_SEED_SECRET` (required for the Daily Challenge); `TRUST_PROXY=1`
-      if a reverse proxy (e.g. nginx) is in front; `METRICS_TOKEN` (optional; without it
-      `/metrics` returns 404).
-    - Leave `ENABLE_API_DOCS` unset.
-  - **Frontend:** `PRODUCTION_API_URL` defaults to `https://api-pyquiz.picsartacademy.am`, the
-    current API address, so nothing to set unless it changes.
-  - **No extra MongoDB packages needed:** the production connection string only uses
-    `authSource=admin`.
-  - **Everyone logs in again once:** v2 uses new cookie names, so existing logins end.
+- [ ] **v2 deployed:** done via §9 (the code, both `.env` files, nginx, round 2 of the content
+  fixes in 9.3b, pm2).
 - [ ] **Smoke test on the live site:** guest quiz; register and log in; a Classic quiz on a new
   topic (e.g. Scope & Namespaces); Study filtered by Classes & Objects; the Daily Challenge; the
   dashboard; the leaderboard; the admin login, question list (filter Inheritance & MRO) and editing a
@@ -291,9 +276,10 @@ The backup from section 2 is the archive of the old database. To return to it:
 
 ## 9. Putting the new code on the server
 
-The production **database** is done: converted, emails lowercased, content fixes applied, READY TO
-REOPEN, with a final backup. This section puts the **code**, the current `main`, on the server and
-starts it. It is written for this server, as checked read-only on 2026-11-30:
+The production **database** is converted, emails lowercased, the first round of content fixes
+applied, READY TO REOPEN, with a final backup. This section applies the second round's 13
+before-reopening fixes (9.3b), puts the **code**, `main` tagged `v2.2.0`, on the server and starts
+it. It is written for this server, as checked read-only on 2026-11-30:
 
 - **nginx** (`/etc/nginx/sites-available/pyquiz.conf`) terminates HTTPS:
   `api-pyquiz.picsartacademy.am` → `127.0.0.1:7498` (backend) and `pyquiz.picsartacademy.am` →
@@ -308,17 +294,37 @@ starts it. It is written for this server, as checked read-only on 2026-11-30:
 - **Node.js 22.22.0**, and **MongoDB 8.0.11** on the same server (`127.0.0.1:27017`) with
   authorization enabled.
 
-> **Before you start:** `main` must contain, merged and pushed, the branches this section relies
-> on:
-> - `chore/deps-audit-fix` (dependency security updates);
-> - `chore/nodemailer-upgrade` (nodemailer 10, which needs Node 20 or newer);
-> - `chore/node-22` (CI on Node 22.22.0 and MongoDB 8.0.11, the server's versions);
-> - `feat/host-and-client-ip` (the `HOST` setting and the client IP in the request log, used in 9.2
->   and 9.5).
+> **Before you start:** deploy the current `main` at one recorded commit, with CI green on that
+> commit, tagged `v2.2.0`. Work as `haykuhi` (`whoami`), in a terminal on the server, except where a
+> step says "on the Mac". Commands that need root have `sudo`.
 >
-> They are stacked in that order, so merging `feat/host-and-client-ip` brings in all four. CI must be
-> green on `main` first. Work as `haykuhi` (`whoami`), in a terminal on the server. Commands that
-> need root have `sudo`.
+> `main` must already contain the seed change for C-09, C-13 and C-14 (`docs/CONTENT_FIXES.md` §6):
+> the same new options (and C-09's answer) in `backend/database/questions.json` as in
+> `contentFixes2.json`. Production doesn't read the seed file; this keeps local and dev databases
+> from getting the old text back (`scripts/syncSeedQuestions.js`).
+> TODO(author): not on `main` as of 2026-12-09.
+
+**On the Mac, in the repository: record the commit and tag it.**
+
+```bash
+git checkout main && git pull --ff-only
+git status                                     # "nothing to commit, working tree clean"
+git log -1 --format='%H %s'                    # write this commit down
+gh run list --branch main --limit 1 --json headSha,conclusion
+                                               # headSha = that commit, conclusion "success"
+cd backend && node -e '
+const seed = require("./database/questions.json");
+const fixes = require("./database/contentFixes2.json").fixes.filter((f) => /seed/.test(f.ref));
+const ok = fixes.filter((f) => seed.some((q) =>
+  Object.entries(f.set).every(([k, v]) => JSON.stringify(q[k]) === JSON.stringify(v))));
+console.log(`seed in sync: ${ok.length} of ${fixes.length}`);' && cd ..
+                                               # "seed in sync: 3 of 3"
+git tag -a v2.2.0 -m "v2.2.0: production deploy (DEPLOY_RUNBOOK.md section 9)"
+git push origin v2.2.0
+git rev-parse 'v2.2.0^{commit}'                # the commit written down above
+```
+
+If CI isn't green on that commit, or the seed check says less than 3 of 3, stop: don't tag.
 
 ### 9.1 Back up the old installation, clone fresh
 
@@ -344,8 +350,9 @@ starts it. It is written for this server, as checked read-only on 2026-11-30:
    cd ~/.pm2/logs && for f in pyquiz-*.log; do [ -e "$f" ] && mv "$f" "old-2026-11-$f"; done; ls
    ```
 2. **Keep the server changes.** The Mac already has them in
-   `~/pyquiz-backups/pyquiz-server-changes.patch` (11 modified files on top of `9b0d8b4`). Keep it.
-   The renamed folder below keeps them as well, untouched. Nothing is stashed or reset.
+   `~/pyquiz-backups/pyquiz-server-changes.patch` (11 modified files on top of `9b0d8b4`), and the
+   server has its own copy, `~/pyquiz-server-local-changes-2026-11-30.patch` in `haykuhi`'s home.
+   Keep both. The renamed folder below keeps them as well, untouched. Nothing is stashed or reset.
 3. **Copy the old `.env` files aside:**
 
    ```bash
@@ -355,7 +362,7 @@ starts it. It is written for this server, as checked read-only on 2026-11-30:
    chmod 600 ~/pyquiz-env-old-2026-11/*
    ```
 
-4. **Rename the old folder and clone `main` fresh:**
+4. **Rename the old folder and clone `v2.2.0` fresh:**
 
    ```bash
    ls -ld /var/www /var/www/PyQuiz                 # who owns them
@@ -364,8 +371,8 @@ starts it. It is written for this server, as checked read-only on 2026-11-30:
    sudo install -d -o haykuhi -g "$(id -gn haykuhi)" /var/www/PyQuiz
    git clone <the origin URL> /var/www/PyQuiz
    cd /var/www/PyQuiz
-   git checkout main
-   git log -1 --oneline                            # write this commit down
+   git checkout v2.2.0                             # "detached HEAD" is expected
+   git rev-parse HEAD                              # the commit tagged on the Mac
    ```
 
    If `haykuhi` can already write to `/var/www`, the `mv` and `install` work without `sudo`.
@@ -399,7 +406,7 @@ ticket or the repository.
 | `JWT_SECRET` | new random value | `openssl rand -hex 32`. Every existing login ends, as it does anyway with v2's new cookie names. |
 | `DAILY_CHALLENGE_SEED_SECRET` | new random value | `openssl rand -hex 32`, different from `JWT_SECRET`. **Required** for the Daily Challenge. |
 | `EMAIL_USER` | the Gmail address | Keep the old file's value. Password-reset and contact mails are sent from it. |
-| `EMAIL_PASS` | new Gmail **app password** | Create it in that Google account (Security → App passwords). |
+| `EMAIL_PASS` | Gmail **app password** | A new one is created in that Google account (Security → App passwords), which needs access to the account and 2-Step Verification turned on. Keeping the old file's value is fine if it still works (9.5's password-reset email proves it) and was never exposed. |
 | `CLIENT_URI` | `https://pyquiz.picsartacademy.am` | nginx's frontend `server_name`. In production it is the **only** origin the API accepts (CORS), and the base of password-reset links. |
 | `API_URI` | `https://api-pyquiz.picsartacademy.am` | nginx's API `server_name`. |
 | `TRUST_PROXY` | `1` | Exactly one reverse proxy (nginx) in front. **Never `true`.** With `1`, `req.ip` is the address nginx adds to `X-Forwarded-For` (9.3). |
@@ -459,6 +466,85 @@ so.
 > `$remote_addr` is that proxy and `TRUST_PROXY=1` is wrong. The access log in 9.5 shows it: its
 > first field must be real visitors' addresses.
 
+### 9.3b Content fixes, round 2: before the apps start (on the Mac)
+
+The 13 before-reopening fixes of `docs/CONTENT_FIXES.md` §6 (`contentFixes2.json`) go in **now**:
+nginx already points at 7498/7499, so the site is live the moment 9.4 starts the apps under pm2.
+This step runs on the Mac, through the tunnel, like sections 1–7.
+
+1. **Tunnel and URI** as in section 1 (local port **27018**). The repository on the Mac at the tag:
+   `git checkout v2.2.0 && cd backend && npm ci`.
+2. **A fresh backup**, as in section 2, under its own name:
+
+   ```bash
+   BACKUP2=~/pyquiz-backups/pyquiz-backup-$(date +%F)-before-round2.gz
+   mongodump --uri="$PYQUIZ_URI" --archive="$BACKUP2" --gzip
+   ```
+
+   Check it as in section 2 (restore into the local `pyquiz_backupcheck`, count, drop). Expect
+   `questions 145`; the other counts are whatever production holds now.
+3. **Dry run:**
+
+   ```bash
+   node scripts/applyContentFixes.js --fixes contentFixes2.json --uri "$PYQUIZ_URI"
+   ```
+
+   Expected:
+
+   ```
+   Target host: mongodb://127.0.0.1:27018
+   Database:    pyquiz
+   Questions:   145
+   Mode:        dry run (no writes)
+   Fixes:       database/contentFixes2.json (13 questions)
+
+   13 content fixes: 13 to apply, 0 already applied, 0 unexpected.
+     apply  67e2e08bf5addb214fc6a80c (C-01): explanation
+     apply  67e06074be7a85e233ca817d (C-02): explanation
+     apply  67e17403f5addb214fc6a7db (C-03): options
+     apply  67e2ec29f5addb214fc6a81f (C-05, C-23): explanation, difficulty
+     apply  67e2d958f5addb214fc6a7f6 (C-06): explanation
+     apply  67c45ba322943ce7acd24d22 (C-09 (seed)): options, answer
+     apply  67c45ba322943ce7acd24d10 (C-13 (seed)): options
+     apply  67c45ba322943ce7acd24d28 (C-14 (seed)): options
+     apply  67e05bfebe7a85e233ca816e (C-15): options
+     apply  67e2dbc0f5addb214fc6a7fc (C-16): options
+     apply  67e2dd0df5addb214fc6a7fe (C-17): options
+     apply  67e05a6dbe7a85e233ca816c (C-18): options
+     apply  67e06143be7a85e233ca817f (C-19): options
+   [dry-run] No changes were made. Re-run with --apply to write.
+   ```
+
+   If the port isn't 27018, or it prints `Refusing: …`, stop: nothing was changed, and the apps
+   must not start until it's resolved. For example, on a copy **without** the first round it
+   refuses C-15 and C-16 (their options were changed by round 1).
+4. **Apply:**
+
+   ```bash
+   node scripts/applyContentFixes.js --fixes contentFixes2.json --uri "$PYQUIZ_URI" --apply
+   ```
+
+   It asks `Type the database name (pyquiz) to apply the content fixes:`. Type `pyquiz`. Expected:
+   `Applied 13 of 13 fix(es).` and `All 13 content fixes are in place, and every fixed question
+   passes the v2 validators.` (exit code 0).
+5. **Check:**
+   - the same dry run again: `13 content fixes: 0 to apply, 13 already applied, 0 unexpected.`;
+   - `node scripts/productionMigration.js --uri "$PYQUIZ_URI"` still ends with `READY TO REOPEN`;
+   - round 1's dry run (`node scripts/applyContentFixes.js --uri "$PYQUIZ_URI"`) now reports
+     `20 content fixes: 0 to apply, 18 already applied, 2 unexpected.` and refuses. That's expected
+     (`CONTENT_FIXES.md` §6): round 2 changed C-15's and C-16's options again.
+6. **The seed file** already has the same change for C-09, C-13 and C-14 in `v2.2.0` (checked in
+   "Before you start"). Nothing to do for production.
+
+**Rehearsed on 2026-12-09** on a throwaway local restore of `pyquiz-with-content-fixes.gz` (the last
+backup, taken after round 1): the dry run, `--apply` and the checks above gave exactly this output;
+the copy was dropped. Note: `pyquiz-final-before-reopening.gz` is older than its name suggests: it
+was taken before round 1, and round 2 refuses on it.
+
+**If something goes wrong here:** the apps haven't started, so nothing else has changed since the
+backup. Restore `$BACKUP2` as in section 8, step 3 (with `$BACKUP2` in place of `$BACKUP`), and don't
+continue with 9.4.
+
 ### 9.4 Install, build, start under pm2 (as `haykuhi`)
 
 ```bash
@@ -494,7 +580,29 @@ If it isn't enabled, run `pm2 startup systemd -u haykuhi --hp "$HOME"`. It print
 
 ### 9.5 Smoke test on the live site
 
-1. **Health, through the public URLs:**
+1. **Both apps run on Node 22.22.0.** pm2 starts an app with the Node.js its own daemon runs on,
+   not the `node` on your `PATH`. This pm2 daemon was started on 2026-11-14 and may run another
+   version:
+
+   ```bash
+   pm2 describe pyquiz-backend  | grep -i 'node.js version'    # 22.22.0
+   pm2 describe pyquiz-frontend | grep -i 'node.js version'    # 22.22.0
+   "$(readlink /proc/$(pm2 pid pyquiz-backend)/exe)" --version  # v22.22.0: the binary really running
+   ```
+
+   **If not:** don't run `pm2 update` or `pm2 kill` (they restart every project's processes).
+   Restart only PyQuiz's two processes with an explicit interpreter:
+
+   ```bash
+   NODE22="$(command -v node)"; "$NODE22" --version            # must say v22.22.0
+   pm2 delete pyquiz-backend pyquiz-frontend
+   pm2 start /var/www/PyQuiz/backend/dist/server.js --name pyquiz-backend  --cwd /var/www/PyQuiz/backend  --interpreter "$NODE22"
+   pm2 start /var/www/PyQuiz/frontend/app.js        --name pyquiz-frontend --cwd /var/www/PyQuiz/frontend --interpreter "$NODE22"
+   pm2 save
+   ```
+
+   Then run the three checks again.
+2. **Health, through the public URLs:**
 
    ```bash
    curl -s https://api-pyquiz.picsartacademy.am/healthz   # {"status":"ok","uptimeSeconds":…}
@@ -502,16 +610,16 @@ If it isn't enabled, run `pm2 startup systemd -u haykuhi --hp "$HOME"`. It print
    curl -s -o /dev/null -w "%{http_code}\n" https://pyquiz.picsartacademy.am/   # 200
    ```
 
-2. **Log in** at `https://pyquiz.picsartacademy.am` with a real account. Expect a one-time
+3. **Log in** at `https://pyquiz.picsartacademy.am` with a real account. Expect a one-time
    re-login, because the cookies and `JWT_SECRET` are new.
-3. **Answer a quiz question:** start a Classic quiz and answer one question. The answer is marked
+4. **Answer a quiz question:** start a Classic quiz and answer one question. The answer is marked
    and Next becomes active.
-4. **`req.ip` is the real client address.** Each request line in the backend log has `"ip"`, the
+5. **`req.ip` is the real client address.** Each request line in the backend log has `"ip"`, the
    client address Express resolved through `TRUST_PROXY`. Compare it with your address as nginx saw
    it:
 
    ```bash
-   sudo tail -n 5 /var/log/nginx/access.log    # first field: your address (step 3's requests)
+   sudo tail -n 5 /var/log/nginx/access.log    # first field: your address (step 4's requests)
    pm2 logs pyquiz-backend --lines 50 --nostream | grep -o '"ip":"[^"]*"' | sort | uniq -c
    ```
 
@@ -519,7 +627,7 @@ If it isn't enabled, run `pm2 startup systemd -u haykuhi --hp "$HOME"`. It print
    `remoteAddress` in the same lines stays `127.0.0.1` (nginx's connection), which is expected.
    - If `ip` is `127.0.0.1`: either nginx doesn't send `X-Forwarded-For` (check `nginx -t` and the
      reload in 9.3), or `TRUST_PROXY` is not `1` in `backend/.env`.
-5. **The app ports stay private:**
+6. **The app ports stay private:**
 
    ```bash
    ss -tlnp | grep -E ':(7498|7499)'   # both on 127.0.0.1 only: 127.0.0.1:7498 and 127.0.0.1:7499
@@ -528,7 +636,7 @@ If it isn't enabled, run `pm2 startup systemd -u haykuhi --hp "$HOME"`. It print
    Neither may show `0.0.0.0`, `*` or `[::]`. **From the Mac**, both of these must fail:
    `curl --max-time 5 http://<server address>:7498/healthz` and
    `curl --max-time 5 http://<server address>:7499/`.
-6. **Further checks** (from the v2.1 plan):
+7. **Further checks** (from the v2.1 plan):
    - **About** shows **145** questions and **16** topics.
    - **Study:** filter by **Classes & Objects** and **Scope & Namespaces**; line breaks show in
      explanations.
@@ -545,7 +653,7 @@ If it isn't enabled, run `pm2 startup systemd -u haykuhi --hp "$HOME"`. It print
      - `https://api-pyquiz.picsartacademy.am/api-docs` gives `404`;
      - `/metrics` without `Authorization: Bearer <METRICS_TOKEN>` gives `401`, or `404` with no
        token set.
-7. **Logs:** `pm2 logs pyquiz-backend --lines 100 --nostream` shows no errors from all of this.
+8. **Logs:** `pm2 logs pyquiz-backend --lines 100 --nostream` shows no errors from all of this.
 
 ### 9.6 Rollback
 
@@ -592,8 +700,10 @@ The nginx headers from 9.3 can stay; the old code ignores them. To undo them any
 ## Afterwards
 
 - Close the tunnel (Ctrl-C in its terminal) and `unset PYQUIZ_URI`.
-- Keep both backups (2026-09-30 and the pre-deploy one) until v2 has run for a while.
-- **Still open after reopening:** misconception tags for the 98 production-only questions (they
-  need reviewed proposals; `docs/CONTENT_FIXES.md` §5), and the second round of content fixes,
-  `docs/CONTENT_FIXES.md` §6 (`contentFixes2.json` and `contentFixes3.json`, applied with
-  `applyContentFixes.js --fixes …` once approved).
+- Keep the backups (2026-09-30, the pre-deploy one and the one from 9.3b) until v2 has run for a
+  while.
+- **Still open after reopening:**
+  - `contentFixes3.json`, the other 26 fixes of `docs/CONTENT_FIXES.md` §6, applied with
+    `applyContentFixes.js --fixes contentFixes3.json` (dry run, then `--apply`) once approved;
+  - misconception tags for the 98 production-only questions (they need reviewed proposals;
+    `docs/CONTENT_FIXES.md` §5).
