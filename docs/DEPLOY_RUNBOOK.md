@@ -301,8 +301,8 @@ it. It is written for this server, as checked read-only on 2026-11-30:
 > `main` must already contain the seed change for C-09, C-13 and C-14 (`docs/CONTENT_FIXES.md` §6):
 > the same new options (and C-09's answer) in `backend/database/questions.json` as in
 > `contentFixes2.json`. Production doesn't read the seed file; this keeps local and dev databases
-> from getting the old text back (`scripts/syncSeedQuestions.js`).
-> TODO(author): not on `main` as of 2026-12-09.
+> from getting the old text back (`scripts/syncSeedQuestions.js`). On `main` since `37d3972`
+> (2026-12-09); the check below prints `seed in sync: 3 of 3`.
 
 **On the Mac, in the repository: record the commit and tag it.**
 
