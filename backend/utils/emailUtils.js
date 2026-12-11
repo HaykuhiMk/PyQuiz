@@ -8,6 +8,13 @@ const transporter = nodemailer.createTransport({
     }
 });
 
+// The display name on every email PyQuiz sends (the address is EMAIL_USER).
+const SENDER_NAME = 'PyQuiz';
+
+function sender() {
+    return { name: SENDER_NAME, address: process.env.EMAIL_USER };
+}
+
 function escapeHtml(value) {
     return String(value).replace(/[&<>"']/g, (match) => ({
         '&': '&amp;',
@@ -24,7 +31,7 @@ const sendContactEmail = async (name, email, message) => {
     const safeMessage = escapeHtml(message);
 
     const mailOptions = {
-        from: process.env.EMAIL_USER,
+        from: sender(),
         to: process.env.EMAIL_USER, // Send to yourself (admin)
         subject: `New Contact Form Submission from ${safeName}`,
         html: `
@@ -51,18 +58,41 @@ const sendContactEmail = async (name, email, message) => {
     }
 };
 
+// Plain, calm wording with the full link shown as text: the reset email
+// landed in spam with SPF, DKIM and DMARC all passing, so the content and
+// look were the cause. The site's name is the reset link's own host
+// (CLIENT_URI), so production says pyquiz.picsartacademy.am.
+// The link lasts 1 hour: the reset key's TTL in models/resetPassword.js.
 const sendPasswordResetEmail = async (email, resetUrl) => {
+    const site = new URL(resetUrl).host;
+    const safeUrl = escapeHtml(resetUrl);
+    const safeSite = escapeHtml(site);
+
     const mailOptions = {
-        from: `"Support Team" <${process.env.EMAIL_USER}>`,
+        from: sender(),
         to: email,
-        subject: 'Password Reset Request',
-        text: `Hello,\n\nPlease click the link below to reset your password:\n\n${resetUrl}\n\nIf you did not request this password reset, please ignore this email.\n\nBest regards,\nSupport Team`,
+        subject: 'PyQuiz: reset your password',
+        text: [
+            'Hello,',
+            '',
+            `A password reset was requested for your PyQuiz account on ${site}.`,
+            'To choose a new password, open this link:',
+            '',
+            resetUrl,
+            '',
+            'The link expires in 1 hour.',
+            '',
+            "If you didn't request this, you can ignore this email. Your password stays the same.",
+            '',
+            'PyQuiz',
+        ].join('\n'),
         html: `<p>Hello,</p>
-                   <p>Please click the link below to reset your password:</p>
-                   <a href="${resetUrl}">Reset Password</a>
-                   <p>If you did not request this password reset, please ignore this email.</p>
-                   <p>Best regards,</p>
-                   <p>Support Team</p>`,
+<p>A password reset was requested for your PyQuiz account on ${safeSite}.
+To choose a new password, open this link:</p>
+<p><a href="${safeUrl}">${safeUrl}</a></p>
+<p>The link expires in 1 hour.</p>
+<p>If you didn't request this, you can ignore this email. Your password stays the same.</p>
+<p>PyQuiz</p>`,
         replyTo: process.env.EMAIL_USER,
     };
 
