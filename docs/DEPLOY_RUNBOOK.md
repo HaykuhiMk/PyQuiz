@@ -771,3 +771,112 @@ The nginx headers from 9.3 can stay; the old code ignores them. To undo them any
     `applyContentFixes.js --fixes contentFixes3.json` (dry run, then `--apply`) once approved;
   - misconception tags for the 98 production-only questions (they need reviewed proposals;
     `docs/CONTENT_FIXES.md` §5).
+
+## 10. Routine updates after launch
+
+For **code-only releases** such as `v2.2.1` (the email wording): no database step, no `.env`
+change, no nginx change. The site stays up apart from a few seconds while the changed app
+restarts.
+
+**Is it routine?** On the Mac, compare the tag that is live with the new commit (`<old>` and
+`<new>` below, e.g. `v2.2.0` and `main`):
+
+```bash
+git diff --stat <old> <new> -- backend frontend               # which app changed
+git diff <old> <new> -- backend frontend | grep -o 'process\.env\.[A-Z_]*' | sort -u
+                                                              # env variables the diff mentions
+git diff --name-only <old> <new> -- backend/scripts backend/database backend/models
+```
+
+**Not routine, use the full §9 instead** (backup, the matching steps, 9.5's checks) when the
+release:
+- **changes the database**: a script that must run on production (`backend/scripts/`, a new
+  `contentFixes*.json` to apply), or a change to `backend/models/` that changes stored data or
+  indexes;
+- **changes `.env`**: a new or renamed variable, or one that becomes required. The `grep` above
+  lists every variable the diff mentions, old ones included (for `v2.2.0` → `v2.2.1` it lists
+  only `EMAIL_USER`, already set); compare it with `cut -d= -f1` of the server's `.env` files;
+- **changes nginx** (forwarded headers, hosts, ports);
+- **changes the Node.js or MongoDB version** CI runs on (`.github/workflows/ci.yml`).
+
+A change to the seed file (`backend/database/questions.json`) alone is routine: production
+doesn't read it.
+
+### 10.1 On the Mac: check CI and tag
+
+```bash
+git checkout main && git pull --ff-only
+git status                                     # "nothing to commit, working tree clean"
+git log -1 --format='%H %s'                    # the commit to release
+gh run list --branch main --limit 1 --json headSha,conclusion
+                                               # headSha = that commit, conclusion "success"
+git tag -a v2.2.1 -m "<one line: what the release changes>"
+git push origin v2.2.1
+git rev-parse 'v2.2.1^{commit}'                # the commit above
+```
+
+If CI isn't green on that exact commit, stop: don't tag.
+
+### 10.2 On the server, as `haykuhi`
+
+```bash
+cd /var/www/PyQuiz
+git describe --tags                            # the tag live now: write it down for rollback
+git status --short                             # nothing (the .env files are ignored)
+git fetch --tags
+git checkout v2.2.1                            # "detached HEAD" is expected
+git rev-parse HEAD                             # the commit tagged on the Mac
+node --version                                 # v22.22.0
+```
+
+**Backend changed** (the usual case):
+
+```bash
+cd /var/www/PyQuiz/backend
+npm ci                                         # clean install from package-lock.json
+npm run build                                  # dist/server.js; the 10 "Module not found"
+                                               # warnings are expected
+pm2 restart pyquiz-backend                     # by name, never "all"
+```
+
+**Frontend changed** (only then):
+
+```bash
+cd /var/www/PyQuiz/frontend
+npm ci
+pm2 restart pyquiz-frontend                    # by name, never "all"
+```
+
+Never run `pm2 restart all`, `pm2 reload all`, `pm2 update` or `pm2 kill`: other projects share
+this pm2 (§9). A restart keeps the process list, so `pm2 save` isn't needed.
+
+### 10.3 Check
+
+```bash
+pm2 list                                       # pyquiz-backend and pyquiz-frontend "online",
+                                               # a restart count one higher for the restarted
+                                               # app; every other project as before
+pm2 logs pyquiz-backend --lines 30 --nostream  # "Server running on 127.0.0.1:7498",
+                                               # "Connected to MongoDB", no errors
+curl -s https://api-pyquiz.picsartacademy.am/readyz   # {"ready":true,"dbState":1}
+curl -s -o /dev/null -w '%{http_code}\n' https://pyquiz.picsartacademy.am/   # 200
+```
+
+Then try what the release changed: for `v2.2.1`, request a password reset for your own account
+and look at the email (sender "PyQuiz", subject "PyQuiz: reset your password").
+
+### 10.4 Rollback
+
+A routine release changes nothing in the database, so rolling back is only the code: the previous
+tag (from `git describe --tags` in 10.2), rebuilt and restarted the same way.
+
+```bash
+cd /var/www/PyQuiz
+git checkout <previous tag>                    # e.g. v2.2.0
+cd backend && npm ci && npm run build && pm2 restart pyquiz-backend
+# only if the release changed the frontend:
+cd ../frontend && npm ci && pm2 restart pyquiz-frontend
+```
+
+Then the checks in 10.3. The tag that was rolled back stays on GitHub; fix forward with a new
+tag.
