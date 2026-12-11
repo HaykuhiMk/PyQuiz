@@ -19,10 +19,18 @@ The expected numbers below come from that rehearsal.
 >
 > **Never point these commands at a database you don't mean to change.** Production's database is
 > very likely named `pyquiz` (it's the name inside the backup), **the same name as the local dev
-> database**. Every production command below goes through the SSH tunnel on local port **27018**,
-> never 27017, where the local MongoDB runs.
+> database**. On the **Mac**, every production command in sections 1–8 goes through the SSH tunnel
+> on local port **27018**, never 27017, where the local MongoDB runs. On the **server** (9.3a,
+> 9.3b) it's the other way round: PyQuiz's database is `127.0.0.1:27017`, and port 27018 there is
+> a different MongoDB, never to be used.
 
 Values only the owner knows are marked `TODO(author)`.
+
+> **Deployed on 2026-12-11.** `v2.2.0` (`79283c9`) is live since 2026-12-11, and every check in
+> 9.5 passed. Round 2 part 1 (`contentFixes2.json`, 13 questions) is applied on production. Its
+> backup, `pyquiz-before-round2-2026-12-11.gz`, is on the server and on the Mac. The corrections
+> from that deploy are in 9.2 (`MONGODB_URI`), 9.3a (login test, new) and 9.3b (run on the
+> server).
 
 ## 0. Before you start
 
@@ -33,8 +41,12 @@ Values only the owner knows are marked `TODO(author)`.
 - **Connection details:**
   - SSH host: `TODO(author)`;
   - SSH user: `TODO(author)`;
-  - MongoDB host and port as seen from the server: `TODO(author)` (usually `127.0.0.1:27017`);
-  - database user: `TODO(author)` (`authSource=admin`).
+  - MongoDB host and port as seen from the server: `127.0.0.1:27017` (confirmed on 2026-12-11).
+    On the server, **port 27018 is a different MongoDB, not PyQuiz's**: 27018 is only the Mac's
+    tunnel port;
+  - database user: since 2026-12-11, PyQuiz's own database user (`authSource=admin`). Its
+    credentials are only in the server's `/var/www/PyQuiz/backend/.env` (`MONGODB_URI`). The user
+    in the old `.env` no longer works.
 
 ## 1. Open the SSH tunnel
 
@@ -236,9 +248,9 @@ Don't reopen until every box is ticked.
       correct) passed;
     - the runbook's dry run said READY TO REOPEN with no WARN.
 
-- [ ] **v2 deployed:** done via §9 (the code, both `.env` files, nginx, round 2 of the content
-  fixes in 9.3b, pm2).
-- [ ] **Smoke test on the live site:** guest quiz; register and log in; a Classic quiz on a new
+- [x] **v2 deployed:** done via §9 (the code, both `.env` files, nginx, round 2 of the content
+  fixes in 9.3b, pm2): `v2.2.0` (`79283c9`), live since 2026-12-11.
+- [x] **Smoke test on the live site** (2026-12-11, 9.5: all checks passed): guest quiz; register and log in; a Classic quiz on a new
   topic (e.g. Scope & Namespaces); Study filtered by Classes & Objects; the Daily Challenge; the
   dashboard; the leaderboard; the admin login, question list (filter Inheritance & MRO) and editing a
   question.
@@ -275,6 +287,9 @@ The backup from section 2 is the archive of the old database. To return to it:
 4. **Redeploy the old code**: commit `9b0d8b4` plus `~/pyquiz-backups/pyquiz-server-changes.patch`.
 
 ## 9. Putting the new code on the server
+
+> **Done on 2026-12-11** (`v2.2.0`, `79283c9`): all 9.5 checks passed. The steps below are
+> corrected from that deploy.
 
 The production **database** is converted, emails lowercased, the first round of content fixes
 applied, READY TO REOPEN, with a final backup. This section applies the second round's 13
@@ -402,7 +417,7 @@ ticket or the repository.
 | `NODE_ENV` | `production` | Fixed. The build already assumes it. Keeping it here too makes it explicit. |
 | `HOST` | `127.0.0.1` | Fixed. The API then listens only on the loopback interface, so it is reachable only through nginx. |
 | `PORT` | `7498` | nginx's upstream for `api-pyquiz.picsartacademy.am`. |
-| `MONGODB_URI` | `mongodb://<user>:<password>@127.0.0.1:27017/pyquiz?authSource=admin` | **Renamed** from the old `MONGO_URI`: copy its user and password (and its `authSource`) into this form, then delete the `MONGO_URI` line. MongoDB runs on this server, on `127.0.0.1:27017`, with authorization on, so the credentials are required. |
+| `MONGODB_URI` | `mongodb://<user>:<password>@127.0.0.1:27017/pyquiz?authSource=admin` | **Renamed** from the old `MONGO_URI`; delete the `MONGO_URI` line. Use **PyQuiz's own database user**: the user in the old `MONGO_URI` no longer worked on 2026-12-11. These credentials live only in this file. Write the host as **`127.0.0.1`, not `localhost`** as the old value did: `localhost` can resolve to the IPv6 address `::1`, while MongoDB listens on `127.0.0.1`. MongoDB runs on this server, on `127.0.0.1:27017`, with authorization on, so the credentials are required. No quotes around the value. 9.3a tests the login. |
 | `JWT_SECRET` | new random value | `openssl rand -hex 32`. Every existing login ends, as it does anyway with v2's new cookie names. |
 | `DAILY_CHALLENGE_SEED_SECRET` | new random value | `openssl rand -hex 32`, different from `JWT_SECRET`. **Required** for the Daily Challenge. |
 | `EMAIL_USER` | the Gmail address | Keep the old file's value. Password-reset and contact mails are sent from it. |
@@ -466,23 +481,61 @@ so.
 > `$remote_addr` is that proxy and `TRUST_PROXY=1` is wrong. The access log in 9.5 shows it: its
 > first field must be real visitors' addresses.
 
-### 9.3b Content fixes, round 2: before the apps start (on the Mac)
+### 9.3a Test the database login (on the server)
+
+On 2026-12-11 the database user in the old `.env` no longer worked. Production now has its own
+database user for PyQuiz, and its credentials are only in `/var/www/PyQuiz/backend/.env` (9.2).
+Test that login before anything reads or writes:
+
+```bash
+cd /var/www/PyQuiz/backend
+PYQUIZ_URI="$(sed -n 's/^MONGODB_URI=//p' .env)"; export PYQUIZ_URI   # never typed, never echoed
+mongodump --uri="$PYQUIZ_URI" --collection=questions --archive=/dev/null 2>&1 \
+  | sed -E 's#//[^@/]*@#//<credentials>@#g'
+```
+
+Expected: ``done dumping `pyquiz.questions` (145 documents)``. It writes nothing (`/dev/null`).
+
+- `(AuthenticationFailed) Authentication failed.`: the user, the password or `authSource=admin`
+  in `.env` is wrong. Fix it (9.2) and test again. Don't continue until it passes: the apps would
+  fail the same way.
+- Keep the `sed`: when the login fails, `mongodump` prints the whole connection string, password
+  included.
+
+### 9.3b Content fixes, round 2: before the apps start (on the server)
 
 The 13 before-reopening fixes of `docs/CONTENT_FIXES.md` §6 (`contentFixes2.json`) go in **now**:
 nginx already points at 7498/7499, so the site is live the moment 9.4 starts the apps under pm2.
-This step runs on the Mac, through the tunnel, like sections 1–7.
 
-1. **Tunnel and URI** as in section 1 (local port **27018**). The repository on the Mac at the tag:
-   `git checkout v2.2.0 && cd backend && npm ci`.
-2. **A fresh backup**, as in section 2, under its own name:
+**Run it on the server, against `127.0.0.1:27017`.** That's how it was done on 2026-12-11:
+`mongodump` is installed there, so there's no tunnel to open, and the repository is already at
+`v2.2.0` (9.1).
+
+> **On the server, never use port 27018.** It is a different MongoDB, not PyQuiz's. 27018 is only
+> the Mac's tunnel port (sections 1–8). On the server, PyQuiz's database is `127.0.0.1:27017`, and
+> that **is production**.
+
+1. **The repository and the URI.** `$PYQUIZ_URI` comes from 9.3a, with host `127.0.0.1:27017`.
 
    ```bash
-   BACKUP2=~/pyquiz-backups/pyquiz-backup-$(date +%F)-before-round2.gz
-   mongodump --uri="$PYQUIZ_URI" --archive="$BACKUP2" --gzip
+   cd /var/www/PyQuiz/backend && npm ci     # the scripts need the backend's packages
    ```
 
-   Check it as in section 2 (restore into the local `pyquiz_backupcheck`, count, drop). Expect
-   `questions 145`; the other counts are whatever production holds now.
+2. **A fresh backup**, under its own name:
+
+   ```bash
+   mkdir -p ~/pyquiz-backups
+   BACKUP2=~/pyquiz-backups/pyquiz-before-round2-$(date +%F).gz
+   mongodump --uri="$PYQUIZ_URI" --archive="$BACKUP2" --gzip 2>&1 \
+     | sed -E 's#//[^@/]*@#//<credentials>@#g' | tail -3
+   ls -l "$BACKUP2"
+   ```
+
+   **Copy it to the Mac** (on the Mac, with the SSH user and host from section 0):
+   `scp <ssh-user>@<ssh-host>:pyquiz-backups/pyquiz-before-round2-<date>.gz ~/pyquiz-backups/`.
+   Check it there as in section 2: restore into the **local** `pyquiz_backupcheck`, count, drop.
+   Expect `questions 145`; the other counts are whatever production holds now. Done on 2026-12-11:
+   `pyquiz-before-round2-2026-12-11.gz`, on the server and on the Mac.
 3. **Dry run:**
 
    ```bash
@@ -492,7 +545,7 @@ This step runs on the Mac, through the tunnel, like sections 1–7.
    Expected:
 
    ```
-   Target host: mongodb://127.0.0.1:27018
+   Target host: mongodb://127.0.0.1:27017
    Database:    pyquiz
    Questions:   145
    Mode:        dry run (no writes)
@@ -515,9 +568,9 @@ This step runs on the Mac, through the tunnel, like sections 1–7.
    [dry-run] No changes were made. Re-run with --apply to write.
    ```
 
-   If the port isn't 27018, or it prints `Refusing: …`, stop: nothing was changed, and the apps
-   must not start until it's resolved. For example, on a copy **without** the first round it
-   refuses C-15 and C-16 (their options were changed by round 1).
+   If the target isn't `127.0.0.1:27017` (on the server) or it prints `Refusing: …`, stop: nothing
+   was changed, and the apps must not start until it's resolved. For example, on a copy
+   **without** the first round it refuses C-15 and C-16 (their options were changed by round 1).
 4. **Apply:**
 
    ```bash
@@ -536,22 +589,29 @@ This step runs on the Mac, through the tunnel, like sections 1–7.
 6. **The seed file** already has the same change for C-09, C-13 and C-14 in `v2.2.0` (checked in
    "Before you start"). Nothing to do for production.
 
+**From the Mac instead** (the older way, if the server lacks `mongodump`): open the tunnel and set
+`$PYQUIZ_URI` as in section 1 (local port 27018), check out `v2.2.0` and run `npm ci` in
+`backend`, take the backup on the Mac as in section 2, then run steps 3–5 from the Mac. The dry
+run's first line is then `Target host: mongodb://127.0.0.1:27018`.
+
 **Rehearsed on 2026-12-09** on a throwaway local restore of `pyquiz-with-content-fixes.gz` (the last
-backup, taken after round 1): the dry run, `--apply` and the checks above gave exactly this output;
-the copy was dropped. Note: `pyquiz-final-before-reopening.gz` is older than its name suggests: it
-was taken before round 1, and round 2 refuses on it.
+backup, taken after round 1): the dry run, `--apply` and the checks above gave exactly this output,
+apart from the target host; the copy was dropped. Note: `pyquiz-final-before-reopening.gz` is older
+than its name suggests: it was taken before round 1, and round 2 refuses on it. **Applied on
+production on 2026-12-11**, on the server.
 
 **If something goes wrong here:** the apps haven't started, so nothing else has changed since the
-backup. Restore `$BACKUP2` as in section 8, step 3 (with `$BACKUP2` in place of `$BACKUP`), and don't
-continue with 9.4.
+backup. Restore `$BACKUP2` as in section 8, step 3, with `$BACKUP2` in place of `$BACKUP`. On the
+server, `$PYQUIZ_URI` (`127.0.0.1:27017`) is production, which is the target there. Don't continue
+with 9.4.
 
 ### 9.4 Install, build, start under pm2 (as `haykuhi`)
 
 ```bash
 node --version                  # v22.22.0
 cd /var/www/PyQuiz/backend
-npm ci                          # clean install from package-lock.json
-npm run build                   # webpack -> dist/server.js; about 10 "Module not found" warnings
+npm ci                          # clean install from package-lock.json; no extra steps needed
+npm run build                   # webpack -> dist/server.js; 10 "Module not found" warnings
                                 # for optional MongoDB packages are expected and harmless
 cd /var/www/PyQuiz/frontend
 npm ci
@@ -563,6 +623,9 @@ pm2 logs pyquiz-backend --lines 30 --nostream    # "Server running on 127.0.0.1:
                                                  # "Connected to MongoDB", no errors
 pm2 logs pyquiz-frontend --lines 10 --nostream   # "Server running on 127.0.0.1:7499"
 ```
+
+On 2026-12-11 both `npm ci` runs needed no extra steps, and the build showed the 10 expected
+warnings and nothing else.
 
 Nothing in the database needs doing at startup. The indexes already exist (the runbook built them),
 so the app's index build at startup finds them all present and changes nothing.
@@ -699,9 +762,10 @@ The nginx headers from 9.3 can stay; the old code ignores them. To undo them any
 
 ## Afterwards
 
-- Close the tunnel (Ctrl-C in its terminal) and `unset PYQUIZ_URI`.
-- Keep the backups (2026-09-30, the pre-deploy one and the one from 9.3b) until v2 has run for a
-  while.
+- `unset PYQUIZ_URI` on the server (and on the Mac, after closing the tunnel with Ctrl-C if you
+  used it).
+- Keep the backups (2026-09-30, the pre-deploy one and `pyquiz-before-round2-2026-12-11.gz` from
+  9.3b, on the server and the Mac) until v2 has run for a while.
 - **Still open after reopening:**
   - `contentFixes3.json`, the other 26 fixes of `docs/CONTENT_FIXES.md` §6, applied with
     `applyContentFixes.js --fixes contentFixes3.json` (dry run, then `--apply`) once approved;

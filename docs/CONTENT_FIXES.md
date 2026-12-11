@@ -116,7 +116,8 @@ exact local copy of production after the first round.
 
 **Status:**
 - **Part 1, `contentFixes2.json` (13 questions): approved by the owner on 2026-12-09**, all 13,
-  unchanged. Scheduled for the deploy: applied before the apps start, in `DEPLOY_RUNBOOK.md` 9.3b.
+  unchanged. **Applied on production on 2026-12-11**, before the apps started
+  (`DEPLOY_RUNBOOK.md` 9.3b).
 - **Part 2, `contentFixes3.json` (26 questions, plus C-09's explanation):** still open, proposed,
   for after reopening. Its C-09 entry (added 2026-12-09) makes the explanation's last line name the
   error as the new answer does: "Hence the error: `TypeError: 'int' object is not iterable`".

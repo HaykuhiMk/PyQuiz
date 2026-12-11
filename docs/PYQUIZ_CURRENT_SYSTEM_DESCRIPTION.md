@@ -734,7 +734,7 @@ in its section 9, putting the code on the server. That section records the serve
 - **Node.js 22.22.0**, and **MongoDB 8.0.11** on the same server, with authorization enabled;
 - no Redis in production (`REDIS_URL` is left unset).
 
-The new code is not deployed yet: the site reopens once the owner has followed section 9.
+This code, `v2.2.0` (`79283c9`), is deployed: live since 2026-12-11, following `DEPLOY_RUNBOOK.md` §9.
 
 ```mermaid
 flowchart TB

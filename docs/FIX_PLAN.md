@@ -1,6 +1,6 @@
 # Fix plan — resumption document
 
-## Current status (2026-12-09)
+## Current status (2026-12-11)
 
 **This block supersedes every older status statement below.** The "not merged", "not pushed" and
 "Deployment preparation is paused" lines further down describe September and October 2026 and are
@@ -23,22 +23,30 @@ kept as history only.
 - `ci/pin-ubuntu-2404` (2026-12-07): every CI job on `ubuntu-24.04`; the logger has no pino-pretty
   worker under `NODE_ENV=test`, so Jest exits.
 - Two e2e flake fixes on `main` (2026-12-07, `3a61ebc`, `ebd07fa`).
+- **Deploy, 2026-12-11** (by the owner, `DEPLOY_RUNBOOK.md` §9): `v2.2.0` (`79283c9`) is live
+  since 2026-12-11, and every 9.5 check passed. Round 2 part 1 (`contentFixes2.json`, 13
+  questions) was applied on production before the apps started (9.3b). Its backup,
+  `pyquiz-before-round2-2026-12-11.gz`, is on the server and on the Mac.
+  - Corrections from the real deploy, now in the runbook: production uses PyQuiz's own database
+    user (the old `.env`'s no longer worked), with the credentials only in `backend/.env` and
+    `authSource=admin`, and 9.3a tests that login with `mongodump` first; the backup and round 2
+    ran on the server itself against `127.0.0.1:27017`, now the preferred way (port 27018 on the
+    server is a different MongoDB, never to be used there); `MONGODB_URI` uses `127.0.0.1`, not
+    the old `localhost` (IPv6 resolution).
+  - Recorded: `npm ci` on the server needed no extra steps, and the build shows the 10 expected
+    "Module not found" warnings.
 - Measured on 2026-12-09: 391 backend tests in 46 suites; 63 Playwright tests per browser. Detail
   in `PYQUIZ_CURRENT_SYSTEM_DESCRIPTION.md` §13.
 
 **Open:**
 1. **Content, round 2** (`CONTENT_FIXES.md` §6):
-   - **Part 1, `contentFixes2.json` (13 questions): approved on 2026-12-09**, unchanged, and
-     scheduled for the deploy: applied before the apps start (`DEPLOY_RUNBOOK.md` 9.3b). The seed
-     file has its 3 seed changes (C-09, C-13, C-14). Rehearsed again on 2026-12-09 on a throwaway
-     copy.
+   - **Part 1, `contentFixes2.json` (13 questions): approved on 2026-12-09, applied on
+     production on 2026-12-11** (`DEPLOY_RUNBOOK.md` 9.3b). The seed file has its 3 seed changes
+     (C-09, C-13, C-14).
    - **Part 2, `contentFixes3.json` (26 questions, plus C-09's explanation): still open**,
      proposed, for after reopening.
    - Also still open: misconception tags for the 98 production-only questions (§5 there).
-2. **Deploy** (`DEPLOY_RUNBOOK.md` §9): the owner applies round 2 part 1 (9.3b), puts `main` on
-   the server (nginx, pm2 as `haykuhi`, `HOST=127.0.0.1`, `TRUST_PROXY=1`) and reopens the site.
-   Not done yet.
-3. **Docs and thesis:** `FINAL_REPORT.md` describes the state at `3f0ec00` and needs a rewrite;
+2. **Docs and thesis:** `FINAL_REPORT.md` describes the state at `3f0ec00` and needs a rewrite;
    the `TODO(author)` items in `PYQUIZ_CURRENT_SYSTEM_DESCRIPTION.md` (title, Related Work,
    Pedagogical Background, user study, hosting details) are the owner's.
 
