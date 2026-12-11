@@ -56,20 +56,51 @@ describe('emailUtils with the real nodemailer', () => {
     expect(resolved).toMatchObject({ host: 'smtp.gmail.com', port: 465, secure: true });
   });
 
-  it('builds the password-reset email: to the user, with the link in both parts', async () => {
+  it('builds the password-reset email: from "PyQuiz", calm wording, the full link as text, the 1-hour expiry', async () => {
     const { emailUtils, sent } = loadEmailUtils();
-    const resetUrl = 'http://localhost:3000/reset-password.html?token=abc123';
+    const resetUrl = 'https://pyquiz.picsartacademy.am/reset_password.html?resetKey=abc123';
 
     await emailUtils.sendPasswordResetEmail('learner@example.com', resetUrl);
 
     expect(sent).toHaveLength(1);
     const [mail] = sent;
     expect(mail.to).toEqual([{ address: 'learner@example.com', name: '' }]);
-    expect(mail.from).toEqual({ address: 'admin@pyquiz.test', name: 'Support Team' });
+    expect(mail.from).toEqual({ address: 'admin@pyquiz.test', name: 'PyQuiz' });
     expect(mail.replyTo).toEqual([{ address: 'admin@pyquiz.test', name: '' }]);
-    expect(mail.subject).toBe('Password Reset Request');
+    expect(mail.subject).toBe('PyQuiz: reset your password');
+
+    for (const body of [mail.text, mail.html]) {
+      expect(body).toContain('requested for your PyQuiz account on pyquiz.picsartacademy.am');
+      expect(body).toContain('The link expires in 1 hour.');
+      expect(body).toContain("If you didn't request this, you can ignore this email.");
+      // No shouting or alarm wording (spam filters weigh both).
+      expect(body).not.toMatch(/\b[A-Z]{3,}\b/);
+      expect(body).not.toMatch(/!|urgent|immediately|security alert|suspicious/i);
+    }
+    // The full link, as a line of its own in the text part and as the link's
+    // visible text in the HTML part.
+    expect(mail.text.split('\n')).toContain(resetUrl);
+    expect(mail.html).toContain(`<a href="${resetUrl}">${resetUrl}</a>`);
+    expect(mail.subject).not.toMatch(/\b[A-Z]{3,}\b|!/);
+  });
+
+  it('password-reset email: the expiry it states matches the reset key\'s TTL', () => {
+    const ResetPassword = require('../models/resetPassword');
+    const ttl = ResetPassword.schema.path('createdAt').options.expires;
+    expect(ttl).toBe('1h');
+  });
+
+  it('password-reset email: names the site from the link and escapes the link in the HTML part', async () => {
+    const { emailUtils, sent } = loadEmailUtils();
+    const resetUrl = 'http://localhost:3000/reset_password.html?resetKey=abc&x="<b>"';
+
+    await emailUtils.sendPasswordResetEmail('learner@example.com', resetUrl);
+
+    const [mail] = sent;
+    expect(mail.text).toContain('your PyQuiz account on localhost:3000.');
     expect(mail.text).toContain(resetUrl);
-    expect(mail.html).toContain(`<a href="${resetUrl}">Reset Password</a>`);
+    expect(mail.html).toContain('resetKey=abc&amp;x=&quot;&lt;b&gt;&quot;');
+    expect(mail.html).not.toContain('<b>');
   });
 
   it('builds the contact notification: only to the admin, with the submission HTML-escaped', async () => {
@@ -79,6 +110,7 @@ describe('emailUtils with the real nodemailer', () => {
 
     expect(sent).toHaveLength(1);
     const [mail] = sent;
+    expect(mail.from).toEqual({ address: 'admin@pyquiz.test', name: 'PyQuiz' });
     expect(mail.to).toEqual([{ address: 'admin@pyquiz.test', name: '' }]);
     expect(mail.envelope.to).toEqual(['admin@pyquiz.test']);
     expect(mail.subject).toBe('New Contact Form Submission from &lt;b&gt;Jane&lt;/b&gt;');
