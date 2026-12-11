@@ -1,0 +1,524 @@
+{
+  "_comment": "Misconception-tag proposals for the 98 production-only questions (docs/TAG_PROPOSALS.md). Proposed, NOT approved; nothing applies this file yet. Per question: expect.options, the exact options the tags were proposed for (after contentFixes2.json, or after contentFixes3.json where basis says so), and tags: wrong options with a misconceptionId and a confidence (sure or uncertain). Questions with no proposed tag are left out. Question content only.",
+  "proposals": [
+    {
+      "id": "67e2dbc0f5addb214fc6a7fc",
+      "basis": "contentFixes2.json",
+      "expect": {
+        "options": [
+          "what",
+          "There is no output as the pass keyword is used.",
+          "Error: TypeError",
+          "Error: AttributeError",
+          "Error: SyntaxError",
+          "Test"
+        ],
+        "answer": "Error: TypeError"
+      },
+      "tags": [
+        {
+          "option": "what",
+          "misconceptionId": "classes.self-is-optional",
+          "confidence": "sure"
+        }
+      ]
+    },
+    {
+      "id": "67e2dddaf5addb214fc6a800",
+      "basis": "contentFixes3.json",
+      "expect": {
+        "options": [
+          "True",
+          "False",
+          "None",
+          "Error"
+        ],
+        "answer": "False"
+      },
+      "tags": [
+        {
+          "option": "True",
+          "misconceptionId": "classes.equality-compares-attributes",
+          "confidence": "sure"
+        }
+      ]
+    },
+    {
+      "id": "67e2e007f5addb214fc6a80a",
+      "basis": "contentFixes2.json",
+      "expect": {
+        "options": [
+          "12 12",
+          "12 13",
+          "hello",
+          "1 1",
+          "AttributeError: 'Test' object has no attribute 'attr1'",
+          "12 None"
+        ],
+        "answer": "12 12"
+      },
+      "tags": [
+        {
+          "option": "12 13",
+          "misconceptionId": "classes.augmented-assignment-updates-class",
+          "confidence": "sure"
+        }
+      ]
+    },
+    {
+      "id": "67e503a6f5addb214fc6a841",
+      "basis": "contentFixes2.json",
+      "expect": {
+        "options": [
+          "Helen",
+          "Alice",
+          "Error",
+          "Nothing",
+          "None"
+        ],
+        "answer": "Alice"
+      },
+      "tags": [
+        {
+          "option": "Helen",
+          "misconceptionId": "classes.class-attribute-per-instance",
+          "confidence": "uncertain"
+        }
+      ]
+    },
+    {
+      "id": "67e50716f5addb214fc6a847",
+      "basis": "contentFixes2.json",
+      "expect": {
+        "options": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "Error",
+          "Nothing",
+          "None"
+        ],
+        "answer": "1"
+      },
+      "tags": [
+        {
+          "option": "2",
+          "misconceptionId": "classes.augmented-assignment-updates-class",
+          "confidence": "sure"
+        },
+        {
+          "option": "3",
+          "misconceptionId": "classes.augmented-assignment-updates-class",
+          "confidence": "uncertain"
+        }
+      ]
+    },
+    {
+      "id": "67e17359f5addb214fc6a7d9",
+      "basis": "contentFixes2.json",
+      "expect": {
+        "options": [
+          "UserWarning has not occurred.",
+          "UserWarning has occurred.",
+          "Error",
+          "Nothing",
+          "None of the mentioned.",
+          "BaseException",
+          "None"
+        ],
+        "answer": "UserWarning has occurred."
+      },
+      "tags": [
+        {
+          "option": "UserWarning has not occurred.",
+          "misconceptionId": "types.implicit-str-number-coercion",
+          "confidence": "sure"
+        }
+      ]
+    },
+    {
+      "id": "67e2b6def5addb214fc6a7e5",
+      "basis": "contentFixes3.json",
+      "expect": {
+        "options": [
+          "Error",
+          "Nothing",
+          "The end?",
+          "After fetch",
+          "Caught After fetch The end?",
+          "Caught After fetch",
+          "After fetch The end?",
+          "Bad index After fetch The end?",
+          "Bad index After fetch",
+          "Bad index The end?",
+          "Caught The end?",
+          "None"
+        ],
+        "answer": "Caught After fetch The end?"
+      },
+      "tags": [
+        {
+          "option": "Caught After fetch",
+          "misconceptionId": "exceptions.caught-exception-keeps-propagating",
+          "confidence": "sure"
+        },
+        {
+          "option": "Bad index After fetch The end?",
+          "misconceptionId": "exceptions.most-specific-handler-wins",
+          "confidence": "sure"
+        },
+        {
+          "option": "Bad index After fetch",
+          "misconceptionId": "exceptions.most-specific-handler-wins",
+          "confidence": "uncertain"
+        },
+        {
+          "option": "Bad index The end?",
+          "misconceptionId": "exceptions.most-specific-handler-wins",
+          "confidence": "uncertain"
+        }
+      ]
+    },
+    {
+      "id": "67e04c89be7a85e233ca8163",
+      "basis": "contentFixes2.json",
+      "expect": {
+        "options": [
+          "[(1, 2)] ['Python', (1, 2)] [(1, 2)]",
+          "[(1, 2)] ['Python', (1, 2)] [(1, 2), (1, 2)]",
+          "[(1, 2)] ['Python', (1, 2)] ['Python', (1, 2), (1, 2)]",
+          "AttributeError: 'str' object has no attribute 'append'",
+          "Error"
+        ],
+        "answer": "[(1, 2)] ['Python', (1, 2)] [(1, 2), (1, 2)]"
+      },
+      "tags": [
+        {
+          "option": "[(1, 2)] ['Python', (1, 2)] [(1, 2)]",
+          "misconceptionId": "functions.default-argument-fresh",
+          "confidence": "sure"
+        }
+      ]
+    },
+    {
+      "id": "67e05cb0be7a85e233ca8170",
+      "basis": "contentFixes2.json",
+      "expect": {
+        "options": [
+          "Error",
+          "Nothing",
+          "<class 'filter'> | [4, 8]",
+          "<class 'list'> | [4, 8]",
+          "<class 'filter'> | []",
+          "<class 'list'> | []",
+          "<class 'filter'> | [9] | []",
+          "<class 'filter'> | [9] | [4, 8]",
+          "<class 'list'> | [9] | []",
+          "<class 'filter'> |",
+          "<class 'list'> | [9] | [4, 8]",
+          "<class 'list'> |"
+        ],
+        "answer": "<class 'filter'> | []"
+      },
+      "tags": [
+        {
+          "option": "<class 'list'> | [4, 8]",
+          "misconceptionId": "generators.map-returns-list",
+          "confidence": "uncertain"
+        },
+        {
+          "option": "<class 'list'> | []",
+          "misconceptionId": "generators.map-returns-list",
+          "confidence": "sure"
+        },
+        {
+          "option": "<class 'list'> | [9] | []",
+          "misconceptionId": "generators.map-returns-list",
+          "confidence": "uncertain"
+        },
+        {
+          "option": "<class 'list'> |",
+          "misconceptionId": "generators.map-returns-list",
+          "confidence": "uncertain"
+        }
+      ]
+    },
+    {
+      "id": "67e19688f5addb214fc6a7de",
+      "basis": "contentFixes3.json",
+      "expect": {
+        "options": [
+          "10 test",
+          "10 test 11",
+          "10 test 12",
+          "10",
+          "10 11",
+          "10 12",
+          "StopIteration",
+          "10 test 11 StopIteration",
+          "10 test 12 StopIteration",
+          "<generator object at 0x100>",
+          "Error",
+          "Nothing",
+          "None"
+        ],
+        "answer": "Nothing"
+      },
+      "tags": [
+        {
+          "option": "10 test 12",
+          "misconceptionId": "generators.call-runs-body",
+          "confidence": "uncertain"
+        }
+      ]
+    },
+    {
+      "id": "67e2b610f5addb214fc6a7e3",
+      "basis": "contentFixes2.json",
+      "expect": {
+        "options": [
+          "[0, 1, 2, 3, 4]",
+          "[0, 1, 2, 3, 4, 5]",
+          "[0]",
+          "[1]",
+          "[2]",
+          "[3]",
+          "[4]",
+          "[5]",
+          "StopIteration",
+          "[0, 1, 2, 3, 4, 5, StopIteration]",
+          "[0, 1, 2, 3, 4, StopIteration]",
+          "Error",
+          "Nothing",
+          "None"
+        ],
+        "answer": "[0, 1, 2, 3, 4]"
+      },
+      "tags": [
+        {
+          "option": "[0, 1, 2, 3, 4, 5]",
+          "misconceptionId": "loops.range-includes-stop",
+          "confidence": "sure"
+        },
+        {
+          "option": "[0, 1, 2, 3, 4, 5, StopIteration]",
+          "misconceptionId": "loops.range-includes-stop",
+          "confidence": "uncertain"
+        }
+      ]
+    },
+    {
+      "id": "67e2ba44f5addb214fc6a7ed",
+      "basis": "contentFixes2.json",
+      "expect": {
+        "options": [
+          "generator 1 StopIteration",
+          "generator StopIteration",
+          "generator 1 []",
+          "generator 1 [1]",
+          "StopIteration",
+          "1 StopIteration",
+          "Error",
+          "Nothing",
+          "None",
+          "Program executes infinitely.",
+          "generator"
+        ],
+        "answer": "generator 1 []"
+      },
+      "tags": [
+        {
+          "option": "generator 1 [1]",
+          "misconceptionId": "generators.reusable",
+          "confidence": "sure"
+        }
+      ]
+    },
+    {
+      "id": "67e2e816f5addb214fc6a817",
+      "basis": "contentFixes2.json",
+      "expect": {
+        "options": [
+          "0",
+          "12",
+          "Box",
+          "Box2D",
+          "Box Box2D",
+          "Error",
+          "Nothing"
+        ],
+        "answer": "Box2D"
+      },
+      "tags": [
+        {
+          "option": "Box Box2D",
+          "misconceptionId": "inheritance.parent-init-runs-automatically",
+          "confidence": "sure"
+        }
+      ]
+    },
+    {
+      "id": "67e2e978f5addb214fc6a819",
+      "basis": "contentFixes2.json",
+      "expect": {
+        "options": [
+          "0",
+          "12",
+          "Box",
+          "Box2D",
+          "Box Box2D",
+          "Error",
+          "Nothing"
+        ],
+        "answer": "Box2D"
+      },
+      "tags": [
+        {
+          "option": "Box Box2D",
+          "misconceptionId": "inheritance.parent-init-runs-automatically",
+          "confidence": "uncertain"
+        }
+      ]
+    },
+    {
+      "id": "67e2eb67f5addb214fc6a81d",
+      "basis": "contentFixes2.json",
+      "expect": {
+        "options": [
+          "0",
+          "Box",
+          "Box2D",
+          "Box Box2D",
+          "Box2D Box",
+          "Box2D Box2D",
+          "Box Box2D Box3D",
+          "Box Box3D",
+          "Box2D Box3D",
+          "Box3D",
+          "Error",
+          "Nothing"
+        ],
+        "answer": "Box3D"
+      },
+      "tags": [
+        {
+          "option": "Box Box2D Box3D",
+          "misconceptionId": "inheritance.parent-init-runs-automatically",
+          "confidence": "sure"
+        },
+        {
+          "option": "Box2D Box3D",
+          "misconceptionId": "inheritance.parent-init-runs-automatically",
+          "confidence": "uncertain"
+        }
+      ]
+    },
+    {
+      "id": "67e2f1c1f5addb214fc6a829",
+      "basis": "contentFixes2.json",
+      "expect": {
+        "options": [
+          "Box",
+          "Box2D",
+          "Box Box2D",
+          "Box2D Box",
+          "Box2D Box2D",
+          "Box Box2D Box3D",
+          "Box Box3D",
+          "Box2D Box3D",
+          "Box3D",
+          "Magic",
+          "Box Magic",
+          "Box Box2D Magic",
+          "Box Box2D Box3D Magic",
+          "Error",
+          "Nothing"
+        ],
+        "answer": "Magic"
+      },
+      "tags": [
+        {
+          "option": "Box Magic",
+          "misconceptionId": "inheritance.parent-init-runs-automatically",
+          "confidence": "uncertain"
+        },
+        {
+          "option": "Box Box2D Box3D Magic",
+          "misconceptionId": "inheritance.parent-init-runs-automatically",
+          "confidence": "sure"
+        }
+      ]
+    },
+    {
+      "id": "67e05fd9be7a85e233ca817b",
+      "basis": "contentFixes2.json",
+      "expect": {
+        "options": [
+          "True",
+          "False",
+          "Nothing",
+          "Error"
+        ],
+        "answer": "True"
+      },
+      "tags": [
+        {
+          "option": "False",
+          "misconceptionId": "mutability.arguments-are-copied",
+          "confidence": "uncertain"
+        }
+      ]
+    },
+    {
+      "id": "67e038e335e5165a41bbb396",
+      "basis": "contentFixes2.json",
+      "expect": {
+        "options": [
+          "Error",
+          "64 | 64",
+          "64 | 99",
+          "99 | 99"
+        ],
+        "answer": "Error"
+      },
+      "tags": [
+        {
+          "option": "99 | 99",
+          "misconceptionId": "scope.assignment-reads-global-first",
+          "confidence": "sure"
+        }
+      ]
+    },
+    {
+      "id": "67e06be9be7a85e233ca818c",
+      "basis": "contentFixes2.json",
+      "expect": {
+        "options": [
+          "['h', 'i']",
+          "[['h', 'i'], ['h', 'i']]",
+          "['h'], ['i']",
+          "[True, False]",
+          "[True, True]",
+          "[False, False]",
+          "[False, True]",
+          "Error",
+          "Nothing",
+          "['h']",
+          "['i']",
+          "[104, 105]",
+          "[104]",
+          "[105]"
+        ],
+        "answer": "Error"
+      },
+      "tags": [
+        {
+          "option": "['i']",
+          "misconceptionId": "scope.loop-comprehension-scope-confusion",
+          "confidence": "uncertain"
+        }
+      ]
+    }
+  ]
+}

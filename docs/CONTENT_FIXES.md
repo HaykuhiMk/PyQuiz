@@ -108,6 +108,9 @@ print something and then raise, so there are no other violations. The seed quest
   `super(Box2D, self)` starts at Box2D itself rather than at the class after it in the MRO. That's
   close to `inheritance.super-means-parent-class`; decide when the 98 production-only questions
   get their tag proposals.
+  - **Proposed (2026-12-11, `docs/TAG_PROPOSALS.md`): "none".** `super-means-parent-class` taken
+    literally predicts `Magic`, not this option, which needs two unlisted beliefs (`super(Box2D,
+    self)` starting at Box2D itself, then continuing through the MRO). Not approved yet.
 
 ## 6. Second round: the v2.1 QA content findings (part 1 approved)
 

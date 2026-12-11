@@ -46,6 +46,9 @@ kept as history only.
    - **Part 2, `contentFixes3.json` (26 questions, plus C-09's explanation): still open**,
      proposed, for after reopening.
    - Also still open: misconception tags for the 98 production-only questions (§5 there).
+     **Proposal drafted on 2026-12-11** (`docs/TAG_PROPOSALS.md`, data in
+     `backend/database/tagProposals.json`): 29 tags (15 sure, 14 uncertain) on 19 questions,
+     not approved, nothing applied.
 2. **Docs and thesis:** `FINAL_REPORT.md` describes the state at `3f0ec00` and needs a rewrite;
    the `TODO(author)` items in `PYQUIZ_CURRENT_SYSTEM_DESCRIPTION.md` (title, Related Work,
    Pedagogical Background, user study, hosting details) are the owner's.
