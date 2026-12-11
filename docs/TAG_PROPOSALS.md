@@ -2,7 +2,7 @@
 
 **Status: proposed, NOT approved, nothing applied.** For review by the owner. The data is in `backend/database/tagProposals.json`; no script applies it yet.
 
-**Source:** question content only, from `tmp/qa/questions.json` (the export of `pyquiz_qa`, an exact local copy of production after the first round of content fixes), with `contentFixes2.json` applied, as production will be after the deploy. No database was used.
+**Source:** question content only, from `tmp/qa/questions.json` (the export of `pyquiz_qa`, an exact local copy of production after the first round of content fixes), with `contentFixes2.json` applied, which is how production looks since the 2026-12-11 deploy. No database was used.
 
 **Where `contentFixes3.json` changes a question's options or code** (13 questions, marked **after contentFixes3**), the proposal uses its new options. Tags match options by exact text and `applyContentFixes.js` refuses a change that would drop a tag, so those tags can only go in after part 2 is applied.
 
