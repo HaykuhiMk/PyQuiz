@@ -64,6 +64,9 @@ kept as history only.
      READY TO REOPEN with no WARN. Backup: `pyquiz-before-round2-part2-2026-12-16.gz`, on the
      server and on the Mac.
    - Also still open: misconception tags for the 98 production-only questions (§5 there).
+     **Proposal drafted on 2026-12-11** (`docs/TAG_PROPOSALS.md`, data in
+     `backend/database/tagProposals.json`): 29 tags (15 sure, 14 uncertain) on 19 questions,
+     not approved, nothing applied.
 2. **Docs and thesis:** `FINAL_REPORT.md` was rewritten on 2026-12-16 as the report for the whole
    project (to the live `v2.2.2`). The `TODO(author)` items in
    `PYQUIZ_CURRENT_SYSTEM_DESCRIPTION.md` (title, Related Work, Pedagogical Background, user
