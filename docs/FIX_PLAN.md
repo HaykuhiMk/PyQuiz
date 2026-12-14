@@ -39,6 +39,9 @@ kept as history only.
   `v2.2.1` (`dba6c3f`) is live since 2026-12-14, and every 10.3 check passed. It changes the
   password-reset email's wording and makes "PyQuiz" the sender (`fix/email-wording`), against spam
   filtering; code-only, no database or `.env` change. Rollback target: `v2.2.0` (§10.4).
+- **`v2.2.2` (`993af38`, 2026-12-14): tagged, not yet deployed.** Round 2 part 2 approved and the
+  seed file synced for C-09 (`content/round-2-part2`); a routine update (`DEPLOY_RUNBOOK.md` §10),
+  to deploy before part 2 is applied with §11.
 - Measured on 2026-12-09: 391 backend tests in 46 suites; 63 Playwright tests per browser. Detail
   in `PYQUIZ_CURRENT_SYSTEM_DESCRIPTION.md` §13.
 
