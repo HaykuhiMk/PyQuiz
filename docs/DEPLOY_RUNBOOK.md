@@ -770,8 +770,8 @@ The nginx headers from 9.3 can stay; the old code ignores them. To undo them any
 - Keep the backups (2026-09-30, the pre-deploy one and `pyquiz-before-round2-2026-12-11.gz` from
   9.3b, on the server and the Mac) until v2 has run for a while.
 - **Still open after reopening:**
-  - `contentFixes3.json`, the other 26 fixes of `docs/CONTENT_FIXES.md` §6, applied with
-    `applyContentFixes.js --fixes contentFixes3.json` (dry run, then `--apply`) once approved;
+  - `contentFixes3.json`, the other 26 fixes of `docs/CONTENT_FIXES.md` §6 plus C-09's
+    explanation: approved on 2026-12-14, to apply as a content-only update (§11);
   - misconception tags for the 98 production-only questions (they need reviewed proposals;
     `docs/CONTENT_FIXES.md` §5).
 
@@ -883,3 +883,83 @@ cd ../frontend && npm ci && pm2 restart pyquiz-frontend
 
 Then the checks in 10.3. The tag that was rolled back stays on GitHub; fix forward with a new
 tag.
+
+## 11. Content-only update (a `contentFixes*.json` file)
+
+For an **approved** fixes file, such as `contentFixes3.json` (round 2 part 2, approved on
+2026-12-14): no code change, no build, **no app restart**. The apps read questions from the
+database on every request; nothing caches their content. This is how round 2 part 1 was applied
+on 2026-12-11 (9.3b), on the server against `127.0.0.1:27017`, never port 27018.
+
+**On the Mac first:** the server must already have the fixes file and the script as approved.
+For `contentFixes3.json` on `v2.2.1` they are unchanged (checked on 2026-12-14):
+
+```bash
+git diff --stat <live tag> main -- backend/database/contentFixes3.json backend/scripts/applyContentFixes.js
+                                               # empty output; otherwise release the code first (§10)
+```
+
+**On the server, as `haykuhi`:**
+
+1. **Where you are and the URI** (the login test of 9.3a):
+
+   ```bash
+   cd /var/www/PyQuiz && git describe --tags && git status --short   # the live tag; nothing
+   cd backend
+   PYQUIZ_URI="$(sed -n 's/^MONGODB_URI=//p' .env)"; export PYQUIZ_URI   # never typed, never echoed
+   mongodump --uri="$PYQUIZ_URI" --collection=questions --archive=/dev/null 2>&1 \
+     | sed -E 's#//[^@/]*@#//<credentials>@#g'    # done dumping `pyquiz.questions` (145 documents)
+   ```
+
+2. **Back up first**, under its own name, and copy it to the Mac as in 9.3b step 2:
+
+   ```bash
+   mkdir -p ~/pyquiz-backups
+   BACKUP3=~/pyquiz-backups/pyquiz-before-part2-$(date +%F).gz
+   mongodump --uri="$PYQUIZ_URI" --archive="$BACKUP3" --gzip 2>&1 \
+     | sed -E 's#//[^@/]*@#//<credentials>@#g' | tail -3
+   ls -l "$BACKUP3"
+   ```
+
+3. **Dry run:**
+
+   ```bash
+   node scripts/applyContentFixes.js --fixes contentFixes3.json --uri "$PYQUIZ_URI"
+   ```
+
+   Expected: `Target host: mongodb://127.0.0.1:27017`, `Database:    pyquiz`, `Questions:   145`,
+   then `27 content fixes: 27 to apply, 0 already applied, 0 unexpected.` and one `apply` line per
+   question. If the target is anything else or it prints `Refusing: …` (for example after a
+   question was edited in the admin panel), stop: nothing was changed.
+
+4. **Apply:** the same command with `--apply`; type `pyquiz` when asked. Expected:
+   `Applied 27 of 27 fix(es).` and `All 27 content fixes are in place, and every fixed question
+   passes the v2 validators.` (exit code 0).
+
+5. **Check:**
+   - the same dry run again: `27 content fixes: 0 to apply, 27 already applied, 0 unexpected.`
+     (`--fixes contentFixes2.json`: `13 content fixes: 0 to apply, 13 already applied, 0 unexpected.`);
+   - `node scripts/productionMigration.js --uri "$PYQUIZ_URI"` (dry run) ends with
+     `READY TO REOPEN`. On `v2.2.1` its step 3 lists
+     `seed Q26 (67c45ba322943ce7acd24d22): explanation`: expected, because the seed file in
+     `v2.2.1` predates part 2 (the synced seed file comes with the next release). **Never run
+     `productionMigration.js --apply`**: it would put C-09's old explanation back.
+   - optional: open a fixed question in the admin panel, e.g. C-09's explanation.
+
+**Rollback** (only if something is wrong): restore **only the `questions` collection** from
+`$BACKUP3`, so users' answers and accounts stay as they are. It also undoes any admin-panel edit to
+a question made after the backup. With an archive, `mongorestore` writes into the database named
+in it (`pyquiz`), so add `--dryRun` first:
+
+```bash
+mongorestore --uri="$PYQUIZ_URI" --archive="$BACKUP3" --gzip --drop --nsInclude='pyquiz.questions' --dryRun
+mongorestore --uri="$PYQUIZ_URI" --archive="$BACKUP3" --gzip --drop --nsInclude='pyquiz.questions'
+```
+
+Then the step 3 dry run plans `27 to apply` again.
+
+**Rehearsed on 2026-12-14** on throwaway local restores of `pyquiz-before-round2-2026-12-11.gz`
+with `contentFixes2.json` applied first, i.e. production's current state: steps 3–5 gave the
+output above, with `v2.2.1`'s scripts and seed file for the migration dry run; the questions-only
+restore put back the backup's 145 questions and left the other collections unchanged. Both copies
+were dropped (`CONTENT_FIXES.md` §6).

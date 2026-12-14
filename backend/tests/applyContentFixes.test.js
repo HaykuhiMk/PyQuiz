@@ -195,10 +195,12 @@ describe('the second-round files', () => {
   // Approved fixes to seed questions go into database/questions.json in the
   // same commit, or syncSeedQuestions.js would put the old text back in local
   // and dev databases (docs/CONTENT_FIXES.md section 6).
-  it('the seed file has the approved fixes to seed questions (C-09, C-13, C-14)', () => {
+  // contentFixes2 (C-09, C-13, C-14) approved 2026-12-09; contentFixes3 (C-09's
+  // explanation) approved 2026-12-14.
+  it('the seed file has the approved fixes to seed questions (C-09, C-13, C-14; C-09 again in part 2)', () => {
     const seed = require('../database/questions.json');
-    const seedFixes = fixes2.filter((f) => /\(seed\)/.test(f.ref));
-    expect(seedFixes.map((f) => f.ref.split(' ')[0])).toEqual(['C-09', 'C-13', 'C-14']);
+    const seedFixes = [...fixes2, ...fixes3].filter((f) => /\(seed\)/.test(f.ref));
+    expect(seedFixes.map((f) => f.ref.split(' ')[0])).toEqual(['C-09', 'C-13', 'C-14', 'C-09']);
     for (const fix of seedFixes) {
       const matches = seed.filter((q) => Object.entries(fix.set).every(([field, value]) => JSON.stringify(q[field]) === JSON.stringify(value)));
       expect({ ref: fix.ref, matches: matches.length }).toEqual({ ref: fix.ref, matches: 1 });
