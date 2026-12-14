@@ -47,8 +47,11 @@ kept as history only.
    - **Part 1, `contentFixes2.json` (13 questions): approved on 2026-12-09, applied on
      production on 2026-12-11** (`DEPLOY_RUNBOOK.md` 9.3b). The seed file has its 3 seed changes
      (C-09, C-13, C-14).
-   - **Part 2, `contentFixes3.json` (26 questions, plus C-09's explanation): still open**,
-     proposed, for after reopening.
+   - **Part 2, `contentFixes3.json` (26 questions, plus C-09's explanation): approved on
+     2026-12-14**, all 27 entries; the seed file has C-09's new explanation. Rehearsed on
+     2026-12-14 on a restore of `pyquiz-before-round2-2026-12-11.gz` with part 1 applied (27 to
+     apply, 0 unexpected; 145 of 145 on Python 3.9 and 3.14; READY TO REOPEN). **Still to apply
+     on production**, by the owner, as a content-only update (`DEPLOY_RUNBOOK.md` §11).
    - Also still open: misconception tags for the 98 production-only questions (§5 there).
 2. **Docs and thesis:** `FINAL_REPORT.md` describes the state at `3f0ec00` and needs a rewrite;
    the `TODO(author)` items in `PYQUIZ_CURRENT_SYSTEM_DESCRIPTION.md` (title, Related Work,

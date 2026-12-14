@@ -666,7 +666,7 @@
     ],
     "answer": "Error: 'int' object is not iterable",
     "difficulty": "easy",
-    "explanation": "📌 In Python, `for i in x` requires `x` to be an iterable (like a list, string, or tuple). \n📌 Since `x` is an `int`, it is not iterable, causing a `TypeError`.\n📌 Correcting this would require converting `x` to a string (`str(x)`) or a list of digits.\n📌 Hence, the error message: `'int' object is not iterable.`",
+    "explanation": "📌 In Python, `for i in x` requires `x` to be an iterable (like a list, string, or tuple). \n📌 Since `x` is an `int`, it is not iterable, causing a `TypeError`.\n📌 Correcting this would require converting `x` to a string (`str(x)`) or a list of digits.\n📌 Hence the error: `TypeError: 'int' object is not iterable`",
     "primaryTopic": "types",
     "secondaryTopics": [
       "loops"

@@ -109,7 +109,7 @@ print something and then raise, so there are no other violations. The seed quest
   close to `inheritance.super-means-parent-class`; decide when the 98 production-only questions
   get their tag proposals.
 
-## 6. Second round: the v2.1 QA content findings (part 1 approved)
+## 6. Second round: the v2.1 QA content findings (both parts approved)
 
 **Source:** the content findings C-01 to C-37 of the v2.1 QA. They were found on `pyquiz_qa`, an
 exact local copy of production after the first round.
@@ -118,10 +118,11 @@ exact local copy of production after the first round.
 - **Part 1, `contentFixes2.json` (13 questions): approved by the owner on 2026-12-09**, all 13,
   unchanged. **Applied on production on 2026-12-11**, before the apps started
   (`DEPLOY_RUNBOOK.md` 9.3b).
-- **Part 2, `contentFixes3.json` (26 questions, plus C-09's explanation):** still open, proposed,
-  for after reopening. Its C-09 entry (added 2026-12-09) makes the explanation's last line name the
-  error as the new answer does: "Hence the error: `TypeError: 'int' object is not iterable`".
-- Nothing has been applied to production or to any database that is kept.
+- **Part 2, `contentFixes3.json` (26 questions, plus C-09's explanation): approved by the owner on
+  2026-12-14**, all 27 entries, unchanged. Its C-09 entry (added 2026-12-09) makes the
+  explanation's last line name the error as the new answer does: "Hence the error: `TypeError:
+  'int' object is not iterable`". **Not yet applied on production**: the owner applies it as a
+  content-only update (`DEPLOY_RUNBOOK.md` §11).
 
 **The data:** two files in the first round's format, each approved and applied on its own. Only
 C-09 is in both, and each file changes different fields of it (`contentFixes2.json` its options
@@ -180,6 +181,20 @@ after the second round, run the dry runs of `contentFixes2.json` and `contentFix
   - then `contentFixes3.json`: 27 to apply, 0 unexpected; applied 27 of 27; a second dry run of
     each file planned 0; 145 of 145 on both versions again; READY TO REOPEN, no WARN.
   - The copy was dropped.
+- **Again on 2026-12-14, with part 2's approval**, on a throwaway restore of
+  `pyquiz-before-round2-2026-12-11.gz` (production's backup from just before part 1), with
+  `contentFixes2.json` applied first (13 of 13), so in production's current state:
+  - `contentFixes3.json`: the dry run planned 27 to apply, 0 unexpected; `--apply` applied 27 of
+    27, every fixed question passing the validators; a second dry run of each file planned 0;
+  - all 145 questions passed `verify-questions --require-checked` on Python 3.9.6 and 3.14.7;
+  - the migration dry run said READY TO REOPEN with no WARN (39 tags stored), its seed step
+    planning 0 with the synced seed file;
+  - the copy was dropped. Two notes for production, from a second throwaway copy: with `v2.2.1`'s
+    code (the server's), whose seed file predates the sync, the migration dry run still says READY
+    TO REOPEN, but its seed step plans 1 change, C-09's explanation back to the old text; and
+    restoring only the `questions` collection from the backup undoes the fixes and leaves every
+    other collection as it is (`DEPLOY_RUNBOOK.md` §11). The backup came from MongoDB 8.0.11 and
+    was restored into the local 7.0.15 (mongorestore warns); every document restored.
 
 **Before reopening: 13 questions,** the whole of `contentFixes2.json`. They are marked **Yes**
 below.
@@ -189,8 +204,8 @@ below.
 `backend/database/questions.json` in the same commit. Otherwise `scripts/syncSeedQuestions.js`
 would put the old text back in local and dev databases (production isn't affected). Done with the
 approval (2026-12-09): the seed file has exactly `contentFixes2.json`'s new options, and C-09's new
-answer. `contentFixes3.json` touches one seed question, C-09's explanation: when that file is
-approved, the same change goes into the seed file in the same commit.
+answer. `contentFixes3.json` touches one seed question, C-09's explanation. Done with its approval
+(2026-12-14): the seed file has C-09's new explanation.
 
 **Corrections to the QA report:**
 - **C-08** (`67e2d8e1…`): its answer `StopIteration: 25` is one of the rule's older forms (it
