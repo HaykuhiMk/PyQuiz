@@ -53,6 +53,26 @@ kept as history only.
 2. **Docs and thesis:** `FINAL_REPORT.md` describes the state at `3f0ec00` and needs a rewrite;
    the `TODO(author)` items in `PYQUIZ_CURRENT_SYSTEM_DESCRIPTION.md` (title, Related Work,
    Pedagogical Background, user study, hosting details) are the owner's.
+3. **Dependencies: production `npm audit` (2026-12-14).** `npm audit --omit=dev`: frontend clean;
+   backend 4 advisories, all published 2026-12-04 to 2026-12-10, after the last audit fix
+   (`chore/deps-audit-fix` and cross-spawn, clean for production until then). **None applies to
+   production**, whose `MONGODB_URI` (confirmed by the owner) is a `mongodb://` string to
+   `127.0.0.1:27017` with `authSource=admin` and no `timeoutMS`:
+   - GHSA-qmhq-mh7j-xr7c (critical), mongodb driver 6.20.0 via mongoose 8.24.11: SRV records can
+     redirect traffic. Only `mongodb+srv://` is affected.
+   - GHSA-77w5-j825-v4qm (high), same driver: after a `timeoutMS` timeout a connection can deliver
+     another operation's reply. Only with `timeoutMS` set; neither the code nor the URI sets it.
+   - GHSA-c5cf-gf4q-92vj (moderate), same driver: OIDC bypasses `ALLOWED_HOSTS`. Only with OIDC
+     authentication; PyQuiz uses user/password.
+   - GHSA-c6wh-w8c3-cv3g (moderate), glob 7.1.6 via swagger-jsdoc 6.2.8: an absolute `ignore`
+     pattern is skipped when the path contains braces. swagger-jsdoc passes no `ignore`.
+
+   No non-breaking fix: every mongoose 8.24.x (up to 8.24.13) pins `mongodb ~6.20.0`, and the
+   driver fixes are in 7.8/7.9; `npm audit fix --force` would mean mongoose 9.13.4 and a downgrade
+   of swagger-jsdoc to 1.2.1.
+   - **Planned, not started:** upgrade to mongoose 9 (driver 7.x) on its own branch, released
+     like the nodemailer upgrade. Until then, keep `mongodb://` (no `+srv`) and no `timeoutMS` in
+     `MONGODB_URI`.
 
 Resumption document for the `fix/review-weaknesses` audit/remediation task, written so a fresh
 session can do the remaining work (Phase 6) without the conversation that produced Phases 0–5.
