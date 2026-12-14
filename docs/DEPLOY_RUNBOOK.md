@@ -891,8 +891,11 @@ For an **approved** fixes file, such as `contentFixes3.json` (round 2 part 2, ap
 database on every request; nothing caches their content. This is how round 2 part 1 was applied
 on 2026-12-11 (9.3b), on the server against `127.0.0.1:27017`, never port 27018.
 
+**Order for part 2:** first deploy `v2.2.2` (`993af38`, the seed file synced for C-09) with §10,
+then apply `contentFixes3.json` with this section.
+
 **On the Mac first:** the server must already have the fixes file and the script as approved.
-For `contentFixes3.json` on `v2.2.1` they are unchanged (checked on 2026-12-14):
+For `contentFixes3.json` they are unchanged from `v2.2.1` to `v2.2.2` (checked on 2026-12-14):
 
 ```bash
 git diff --stat <live tag> main -- backend/database/contentFixes3.json backend/scripts/applyContentFixes.js
@@ -940,10 +943,12 @@ git diff --stat <live tag> main -- backend/database/contentFixes3.json backend/s
    - the same dry run again: `27 content fixes: 0 to apply, 27 already applied, 0 unexpected.`
      (`--fixes contentFixes2.json`: `13 content fixes: 0 to apply, 13 already applied, 0 unexpected.`);
    - `node scripts/productionMigration.js --uri "$PYQUIZ_URI"` (dry run) ends with
-     `READY TO REOPEN`. On `v2.2.1` its step 3 lists
-     `seed Q26 (67c45ba322943ce7acd24d22): explanation`: expected, because the seed file in
-     `v2.2.1` predates part 2 (the synced seed file comes with the next release). **Never run
-     `productionMigration.js --apply`**: it would put C-09's old explanation back.
+     `READY TO REOPEN`. **On `v2.2.2` or later** it plans no seed change (step 3:
+     `seed-questions      0`). On `v2.2.1` step 3 would list
+     `seed Q26 (67c45ba322943ce7acd24d22): explanation`, because that seed file predates part 2:
+     then the server isn't on `v2.2.2` yet. Deploy it (§10) before anything else. **Never run
+     `productionMigration.js --apply`** on an older release: it would put C-09's old explanation
+     back.
    - optional: open a fixed question in the admin panel, e.g. C-09's explanation.
 
 **Rollback** (only if something is wrong): restore **only the `questions` collection** from
