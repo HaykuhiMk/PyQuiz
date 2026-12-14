@@ -31,6 +31,9 @@ Values only the owner knows are marked `TODO(author)`.
 > backup, `pyquiz-before-round2-2026-12-11.gz`, is on the server and on the Mac. The corrections
 > from that deploy are in 9.2 (`MONGODB_URI`), 9.3a (login test, new) and 9.3b (run on the
 > server).
+>
+> **Routine update on 2026-12-14** (§10): `v2.2.1` (`dba6c3f`, the password-reset email) is live
+> since 2026-12-14, and every check in 10.3 passed.
 
 ## 0. Before you start
 
@@ -774,9 +777,9 @@ The nginx headers from 9.3 can stay; the old code ignores them. To undo them any
 
 ## 10. Routine updates after launch
 
-For **code-only releases** such as `v2.2.1` (the email wording): no database step, no `.env`
-change, no nginx change. The site stays up apart from a few seconds while the changed app
-restarts.
+For **code-only releases** such as `v2.2.1` (the email wording, deployed this way on 2026-12-14):
+no database step, no `.env` change, no nginx change. The site stays up apart from a few seconds
+while the changed app restarts.
 
 **Is it routine?** On the Mac, compare the tag that is live with the new commit (`<old>` and
 `<new>` below, e.g. `v2.2.0` and `main`):

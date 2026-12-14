@@ -1,6 +1,6 @@
 # Fix plan — resumption document
 
-## Current status (2026-12-11)
+## Current status (2026-12-14)
 
 **This block supersedes every older status statement below.** The "not merged", "not pushed" and
 "Deployment preparation is paused" lines further down describe September and October 2026 and are
@@ -35,9 +35,10 @@ kept as history only.
     the old `localhost` (IPv6 resolution).
   - Recorded: `npm ci` on the server needed no extra steps, and the build shows the 10 expected
     "Module not found" warnings.
-- **`v2.2.1` (`dba6c3f`, 2026-12-11): tagged, not yet deployed.** The password-reset email's
-  wording and the "PyQuiz" sender (`fix/email-wording`), against spam filtering; code-only, so it
-  goes out as a routine update (`DEPLOY_RUNBOOK.md` §10). Production runs `v2.2.0` until then.
+- **Deploy, 2026-12-14** (by the owner, `DEPLOY_RUNBOOK.md` §10, the first routine update):
+  `v2.2.1` (`dba6c3f`) is live since 2026-12-14, and every 10.3 check passed. It changes the
+  password-reset email's wording and makes "PyQuiz" the sender (`fix/email-wording`), against spam
+  filtering; code-only, no database or `.env` change. Rollback target: `v2.2.0` (§10.4).
 - Measured on 2026-12-09: 391 backend tests in 46 suites; 63 Playwright tests per browser. Detail
   in `PYQUIZ_CURRENT_SYSTEM_DESCRIPTION.md` §13.
 
