@@ -109,7 +109,7 @@ print something and then raise, so there are no other violations. The seed quest
   close to `inheritance.super-means-parent-class`; decide when the 98 production-only questions
   get their tag proposals.
 
-## 6. Second round: the v2.1 QA content findings (both parts approved)
+## 6. Second round: the v2.1 QA content findings (both parts applied)
 
 **Source:** the content findings C-01 to C-37 of the v2.1 QA. They were found on `pyquiz_qa`, an
 exact local copy of production after the first round.
@@ -121,8 +121,12 @@ exact local copy of production after the first round.
 - **Part 2, `contentFixes3.json` (26 questions, plus C-09's explanation): approved by the owner on
   2026-12-14**, all 27 entries, unchanged. Its C-09 entry (added 2026-12-09) makes the
   explanation's last line name the error as the new answer does: "Hence the error: `TypeError:
-  'int' object is not iterable`". **Not yet applied on production**: the owner applies it as a
-  content-only update (`DEPLOY_RUNBOOK.md` §11).
+  'int' object is not iterable`". **Applied on production on 2026-12-16**, as a content-only
+  update (`DEPLOY_RUNBOOK.md` §11) on `v2.2.2`, whose seed file has C-09's new explanation: the
+  dry run planned 27 to apply, 0 unexpected; `--apply` applied 27 of 27; a second dry run planned
+  0, and part 1's dry run still says 13 already applied; the migration dry run planned no seed
+  change and said READY TO REOPEN with no WARN. Its backup,
+  `pyquiz-before-round2-part2-2026-12-16.gz`, is on the server and on the Mac.
 
 **The data:** two files in the first round's format, each approved and applied on its own. Only
 C-09 is in both, and each file changes different fields of it (`contentFixes2.json` its options

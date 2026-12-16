@@ -1,6 +1,6 @@
 # Fix plan — resumption document
 
-## Current status (2026-12-14)
+## Current status (2026-12-16)
 
 **This block supersedes every older status statement below.** The "not merged", "not pushed" and
 "Deployment preparation is paused" lines further down describe September and October 2026 and are
@@ -39,9 +39,13 @@ kept as history only.
   `v2.2.1` (`dba6c3f`) is live since 2026-12-14, and every 10.3 check passed. It changes the
   password-reset email's wording and makes "PyQuiz" the sender (`fix/email-wording`), against spam
   filtering; code-only, no database or `.env` change. Rollback target: `v2.2.0` (§10.4).
-- **`v2.2.2` (`993af38`, 2026-12-14): tagged, not yet deployed.** Round 2 part 2 approved and the
-  seed file synced for C-09 (`content/round-2-part2`); a routine update (`DEPLOY_RUNBOOK.md` §10),
-  to deploy before part 2 is applied with §11.
+- **Deploy, 2026-12-16** (by the owner, `DEPLOY_RUNBOOK.md` §10): `v2.2.2` (`993af38`) is live
+  since 2026-12-16, and every 10.3 check passed (`git describe` `v2.2.2`, pm2 online, `/readyz`
+  `{"ready":true,"dbState":1}`): round 2 part 2 approved and the seed file synced for C-09
+  (`content/round-2-part2`). Rollback target: `v2.2.1` (§10.4).
+- **Content-only update, 2026-12-16** (by the owner, `DEPLOY_RUNBOOK.md` §11, on `v2.2.2`): round 2
+  part 2 (`contentFixes3.json`) is applied on production; details under "Open" item 1. Its backup,
+  `pyquiz-before-round2-part2-2026-12-16.gz`, is on the server and on the Mac.
 - Measured on 2026-12-09: 391 backend tests in 46 suites; 63 Playwright tests per browser. Detail
   in `PYQUIZ_CURRENT_SYSTEM_DESCRIPTION.md` §13.
 
@@ -53,8 +57,12 @@ kept as history only.
    - **Part 2, `contentFixes3.json` (26 questions, plus C-09's explanation): approved on
      2026-12-14**, all 27 entries; the seed file has C-09's new explanation. Rehearsed on
      2026-12-14 on a restore of `pyquiz-before-round2-2026-12-11.gz` with part 1 applied (27 to
-     apply, 0 unexpected; 145 of 145 on Python 3.9 and 3.14; READY TO REOPEN). **Still to apply
-     on production**, by the owner, as a content-only update (`DEPLOY_RUNBOOK.md` §11).
+     apply, 0 unexpected; 145 of 145 on Python 3.9 and 3.14; READY TO REOPEN). **Applied on
+     production on 2026-12-16** (`DEPLOY_RUNBOOK.md` §11, on `v2.2.2`): the dry run planned 27 to
+     apply; `--apply` applied 27 of 27; a second dry run planned 0; part 1's dry run still says 13
+     already applied; the migration dry run planned no seed change (`seed-questions 0`) and said
+     READY TO REOPEN with no WARN. Backup: `pyquiz-before-round2-part2-2026-12-16.gz`, on the
+     server and on the Mac.
    - Also still open: misconception tags for the 98 production-only questions (§5 there).
 2. **Docs and thesis:** `FINAL_REPORT.md` describes the state at `3f0ec00` and needs a rewrite;
    the `TODO(author)` items in `PYQUIZ_CURRENT_SYSTEM_DESCRIPTION.md` (title, Related Work,
