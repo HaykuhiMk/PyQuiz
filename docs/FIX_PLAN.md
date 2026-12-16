@@ -46,6 +46,10 @@ kept as history only.
 - **Content-only update, 2026-12-16** (by the owner, `DEPLOY_RUNBOOK.md` §11, on `v2.2.2`): round 2
   part 2 (`contentFixes3.json`) is applied on production; details under "Open" item 1. Its backup,
   `pyquiz-before-round2-part2-2026-12-16.gz`, is on the server and on the Mac.
+- **`v2.2.3` (`a3ca517`, 2026-12-16): tagged, not yet deployed.** The 15 approved misconception
+  tags for 14 production questions (`contentFixesTags.json`) and `applyContentFixes.js` checking
+  every expected field; the errorShapes test timeout; the questionnaire update. Deploy with
+  `DEPLOY_RUNBOOK.md` §10, then apply the tags with §11.1.
 - Measured on 2026-12-09: 391 backend tests in 46 suites; 63 Playwright tests per browser. Detail
   in `PYQUIZ_CURRENT_SYSTEM_DESCRIPTION.md` §13.
 
@@ -94,6 +98,14 @@ kept as history only.
    - **Planned, not started:** upgrade to mongoose 9 (driver 7.x) on its own branch, released
      like the nodemailer upgrade. Until then, keep `mongodb://` (no `+srv`) and no `timeoutMS` in
      `MONGODB_URI`.
+4. **Jest exit hang: local only, investigate with `JEST_OPEN_HANDLE_REPORT=1`.** Seen on
+   2026-12-16 on the owner's laptop (Node 24.22.0): twice, after a backend run had printed its
+   results, Jest didn't exit ("Jest did not exit one second after the test run has completed").
+   CI (Node 22.22.0) exits normally. The local hangs were on Node 24.22.0, although the project's
+   Node version is 22.22.0 (CI's `node-version` in `.github/workflows/ci.yml`, and production;
+   the repository has no `.node-version` file). So the **first step is to retest locally on Node
+   22.22.0**. If it still hangs there, the CI-only open-handle report (`7be7407`) names what keeps
+   the process alive when the variable is set. Not investigated yet.
 
 Resumption document for the `fix/review-weaknesses` audit/remediation task, written so a fresh
 session can do the remaining work (Phase 6) without the conversation that produced Phases 0–5.
