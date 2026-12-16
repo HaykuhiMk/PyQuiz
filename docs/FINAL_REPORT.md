@@ -1,281 +1,297 @@
-# PyQuiz audit and remediation — Final report
+# PyQuiz — Final report: from the Phase 0 audit to the live v2.2.2
 
-> **Historical (2026-12-09):** this report describes the state at `3f0ec00` (September 2026) and is
-> superseded by the "Current status" block at the top of `docs/FIX_PLAN.md`.
+**Scope.** This report covers the work from the Phase 0 audit (`d8ad91e`, 2026-09-28) to the state
+of 2026-12-16: `v2.2.2` (`993af38`) live in production, with both rounds of content fixes applied.
+It summarises; the evidence is in the other documents:
+- `docs/AUDIT.md`: the 16 audit items, one addendum per phase, the stress test;
+- `docs/FIX_PLAN.md`: the current status block, the index of every decision, the deployment
+  preparation and the real-data audit;
+- `docs/CONCEPT_GRAPH.md`: the concept graph and misconception tags;
+- `docs/CONTENT_FIXES.md`: the question fixes, round 1 and round 2;
+- `docs/DEPLOY_RUNBOOK.md`: the production conversion (§1–8), the deploy (§9), routine updates
+  (§10) and content-only updates (§11), with the record of each run;
+- `docs/PYQUIZ_CURRENT_SYSTEM_DESCRIPTION.md`: the system as it is.
 
-Branch `fix/review-weaknesses`: 41 commits from `d8ad91e` (Phase 0 audit) to `da72857`, plus the
-documentation commit that brings this report up to date. The branch has **not** been merged, and nothing has been deployed. All
-migrations and scripts have been run only against the local development database, never against
-production.
+An earlier version of this report (2026-09-30, at `3f0ec00`) covered only the audit and
+remediation. It is in the git history (`git show 61159f8:docs/FINAL_REPORT.md`); its decision
+tables are kept in full in `FIX_PLAN.md` ("Every decision made so far").
 
-The full evidence and reasoning for everything below is in `docs/AUDIT.md`, with one addendum per
-phase. `docs/FIX_PLAN.md` indexes every decision. The production deployment steps are the "Production
-deployment checklist (all phases)" at the end of `docs/AUDIT.md`.
+**Who did what.** Claude Code wrote the code, the scripts and the documents, and rehearsed every
+database change on local copies. The project owner made the decisions, reviewed and approved the
+content, and ran everything on production: the conversion, the fix scripts and the deploys. By the
+project's rule (`CLAUDE.md`), Claude Code doesn't connect to the production database or server.
 
-## 1. Audited items: final status and commits
+## 1. Timeline
 
-These are the 16 items from the Phase 0 audit (`d8ad91e`). The status column shows what the audit
-found; every item is now **fixed**.
-
-| # | Audited item | Phase 0 finding | Final status | Commit(s) |
-|---|---|---|---|---|
-| 1 | Scoring decided by the client, not the server | Confirmed | **Fixed**: server-side `QuizSession`; the server serves each question and decides correctness, attempts, timing and points | `551a7d4`, `3c0445b` |
-| 2 | Quiz mode supplied by the client | Confirmed | **Fixed**: mode is fixed at session start and read from the session; `POST /users/user-progress` removed | `551a7d4` |
-| 3 | Repeat-answer points farming | Confirmed | **Fixed**: points only for a first-attempt correct answer, once per question (`everCorrect`) | `551a7d4`, `3c0445b` |
-| 4 | Study mode exposure (public, leaked the day's Daily answers) | Confirmed | **Fixed**: Study requires login and excludes today's Daily set. The remaining public answer leak (`POST /questions/:id/check`) was removed later | `9b35735`, `c71a7d4` |
-| 5 | Daily Challenge seed, time zone and freezing | Confirmed | **Fixed**: Asia/Yerevan day, secret HMAC-SHA256 seed with mulberry32 and Fisher–Yates, frozen `DailyChallengeSet`, 503 (never a fallback seed) if the secret is missing | `9b35735`, `f38ea66` |
-| 6 | `topicStats` counted attempts, not distinct questions | Confirmed | **Fixed**: `topicStats` removed; mastery is computed live (coverage from `UserAnsweredQuestion`, accuracy from `AnswerEvent`). A lost-increment bug found by a new test was also fixed | `3c0445b`, `442ca04`, `120e5ae` |
-| 7 | Orphaned data on question delete/retag and account deletion | Partially | **Fixed**: question deletion cascades to `UserAnsweredQuestion`; retagging can't drift (live mastery); account deletion now removes all user-linked records | `442ca04`, `c12a630` |
-| 8 | Classic exclusion was client-side and per request | Confirmed | **Fixed**: the server excludes first-attempt-correct questions only; "Practice again (no points)" when the pool is exhausted | `551a7d4`, `442ca04` |
-| 9 | Username uniqueness, avatar projection, leaderboard row identification | Confirmed | **Fixed**: case-insensitive unique username (`usernameLower`), avatar excluded from reads by default, server-computed `isCurrentUser` | `442ca04` |
-| 10 | No token invalidation on ban, password change or reset | Confirmed | **Fixed**: `tokenVersion` in every JWT, checked on every request and bumped on all three | `98b06d7` |
-| 11 | Admin token in `localStorage` | Confirmed | **Fixed**: separate httpOnly admin cookie with admin-bound CSRF; Bearer header no longer accepted | `98b06d7` |
-| 12 | CSRF cookie vs JWT cookie (no `__Host-`/HMAC), login-state detection | Partially | **Fixed**: `__Host-` cookies in production, HMAC-bound CSRF token, `GET /auth/me` for login state. Also CORS tests and a landing-page race fix | `98b06d7`, `efe859c`, `2ca18a0` |
-| 13 | Contact auto-reply echoed content, with no global cap | Confirmed | **Fixed**: auto-reply dropped; message stored and sent to the admin only | `98b06d7` |
-| 14 | Reset tokens stored in plain text | Confirmed | **Fixed**: only a SHA-256 hash stored, compared in constant time | `98b06d7` |
-| 15 | `/metrics` and `/api-docs` public; no `trust proxy` | Confirmed | **Fixed**: `TRUST_PROXY` hop count (warning on `true`), limiters keyed by user/IP, `/metrics` bearer token and `/api-docs` flag in production | `f38ea66`, `120e5ae`, `98b06d7` |
-| 16 | 92 free-text tags on 47 questions, 64 used once | Confirmed | **Fixed**: 11 canonical topics, one required primary topic plus optional secondary topics, migration refuses a partially mappable database | `39aa508`, `732d281` |
-
-### 1.1 Additional issues found and fixed during the work
-
-These were not among the 16 audit items. They were found by tests, by the documentation pass, or by
-review, and fixed on the same branch.
-
-| Issue | Commit |
-|---|---|
-| `MONGO_URI`/`MONGODB_URI` used inconsistently; now `MONGODB_URI` everywhere, with a `MONGO_URI` fallback and warning | `13fce23` |
-| About page question count broken since Phase 2; new aggregate-only `GET /questions/stats` | `1d379b4` |
-| Avatar route rejected real photos with a bare 413; now a route-specific 1 MB limit and a readable error | `93dafed` |
-| Change-password used a stricter password rule than registration | `c6eb877` |
-| Admin login revealed which usernames exist (404 vs 401) | `576b69b` |
-| Password rule duplicated (and drifted) in three frontend pages; now defined once and served by `GET /validation-rules` | `e32468e` |
-| Landing-page buttons dead until the `/auth/me` check answered (Phase 4 regression) | `2ca18a0` |
-| Avatar picker limit (500 KB) above the server's real limit (374,982 bytes) | `0942d13` |
-| User login timing revealed whether an email is registered | `36f0ae3` |
-| Registration/login trimmed passwords while reset/change-password did not | `9486d78` |
-| Account deletion left `AnswerEvent`, `QuizSession` and reset-key records behind | `c12a630` |
-| Dashboard used "Accuracy" for two different measures | `d16e14d` |
-
-The findings reported (unverified) by the Phase 5 annotation pass were re-verified against the code
-with live requests. Five were confirmed and fixed; the contact-form half of the fifth was not an
-issue.
-
-| Verified finding | Result | Commit |
+| Date | What | Where |
 |---|---|---|
-| `verifyAdmin` answered a missing cookie with 403 but an invalid token with 401, so an admin whose session ended mid-page wasn't redirected | **Fixed**: 401 for no valid session, 403 only for a valid non-admin session; admin pages redirect on 401 mid-page | `bf930af` |
-| Three error shapes (the central envelope, `{ error }` from the auth middleware and route limiters, plain text from the general limiter), so the page showed "Request failed (429)" | **Fixed**: every error response, including all four limiters and `/metrics`/`/readyz`, uses the central envelope; the page shows the real message | `3c09044` |
-| User auth also accepted `Authorization: Bearer`, which the CSRF checks ignored; `/auth/me` issued the same CSRF token (from an empty string) to every Bearer-only caller | **Fixed**: cookie-only authentication; no CSRF token can be computed without a real session; `Authorization` is no longer a CORS-allowed header | `1994baf` |
-| Double user lookup: quiz routes and the leaderboard mounted `optionalAuthenticate` again, and authenticated routes added a second check | **Fixed** (it was broader than reported): the session is resolved once per request and reused; exactly one lookup per request, tested | `8432a3d` |
-| Validation outside `validators/` | Daily Challenge submission schema **moved** into `validators/`. Contact form: **not an issue** (its schema is already there; it is applied in the service on purpose so the honeypot runs first) | `4fa9563` |
-| Leaderboard `limit` had no Zod schema (clamped or silently replaced) | **Fixed**: Zod, 1–100, else 400, like `paginationQuerySchema`; the unvalidated admin `:id` path parameters are validated too | `3f0ec00` |
+| 2026-09-28 | Phase 0: audit of 16 suspected weaknesses | `d8ad91e`, `docs/AUDIT.md` |
+| 2026-09-28 – 09-30 | Phases 1–6: remediation, tests and tooling, system description | `fix/review-weaknesses`, merged as `bd231eb` |
+| 2026-09-30 – 10-01 | Concept graph (3 stages), stable topic ids, reference Python version and `verify-questions` | `feature/concept-graph` |
+| 2026-10-01 | Production conversion script and runbook, rehearsal; **the owner converts production to v2**; real-data audit and round 1 of the content fixes | `fix/real-data-audit`, merged as `2a7d11a` (includes the concept graph) |
+| 2026-10-02 | QA of v2.1, fixes, CI in three browsers | `qa/v2.1`, merged as `f12456b` |
+| 2026-10-05 – 11-13 | Admin panel redesign | `fix/admin-ui`, merged as `19affe1` (2026-11-27) |
+| 2026-11-27 – 12-04 | Local setup, dependency audit fix, nodemailer 10, Node 22, `HOST` and client IP, runbook §9 | merges `6c3581d`, `883fdae`, `f1ae934`, `1061cfe`, `4a3634c`, `ecf20e0` |
+| 2026-12-04 – 12-07 | CI: Ubuntu 24.04 pin, migration-test hang, logger, e2e flakes | `ci/pin-ubuntu-2404`, merged as `5efdc8a`; `3a61ebc`, `ebd07fa` |
+| 2026-12-09 | Docs update; round 2 part 1 approved; runbook review | `01dcc24`, `37d3972`, `79283c9` |
+| **2026-12-11** | **Deploy of `v2.2.0` (`79283c9`)**, with round 2 part 1 applied before the apps started | runbook §9, record `bc298ff` |
+| 2026-12-14 | Routine update `v2.2.1` (`dba6c3f`, password-reset email); production `npm audit` assessed; round 2 part 2 approved | runbook §10, `8d06c9a`, `214a00e`, `993af38` |
+| **2026-12-16** | **Routine update `v2.2.2` (`993af38`)**, then round 2 part 2 applied as a content-only update | runbook §10 and §11, record `61159f8` |
 
-## 2. Test counts and coverage, before and after
+## 2. The audit and its remediation (Phases 0–6)
 
-"Before" is the Phase 0 commit `d8ad91e`, before any fix. Coverage for both columns was measured
-with the same configuration, covering all runtime backend code except the one-off `scripts/` and
-`database/` tools.
+The Phase 0 audit (`d8ad91e`) checked 16 suspected weaknesses against the code: 14 were
+confirmed, 2 partially. All 16 were fixed on `fix/review-weaknesses`, merged into `main` on
+2026-09-30 (`bd231eb`).
 
-| | Before (`d8ad91e`) | After (`3f0ec00`) |
-|---|---|---|
-| Backend tests (Jest + Supertest) | 89 tests, 9 suites | **265 tests, 33 suites**, all passing |
-| Browser tests (Playwright, `e2e/`) | none | **16 tests**, all passing (7 smoke, 5 validation, 1 dashboard, 1 admin session, 2 error messages) |
-| Line coverage | 77.69% (763/982) | **90.17%** (1340/1486) |
-| Branch coverage | 50.39% (191/379) | **76.15%** (495/650) |
-| Statement coverage | 77.19% (775/1004) | **89.87%** (1367/1521) |
-| Function coverage | 72.57% (127/175) | **90.80%** (237/261) |
-| `npm run lint` | — | clean |
-| `npm run typecheck` | — | passes, but it is a syntax check only (`checkJs` off), not type checking |
-
-The before/after numbers were measured by this work. `npm run test:coverage` reproduces the
-"after" column.
-
-**Intermittent test failures: stress-tested.** The full backend suite was run 20 times in a row
-(logs in `tmp/stress/`, gitignored).
-- **Result:** 17 runs passed and 3 failed, each on a different test. The "Scoring by attempt" test
-  that failed once earlier passed all 20 times. Its code path doesn't depend on timestamp
-  ordering, wall-clock time or deadlines, and no leftover state from other tests was found, so its
-  one earlier failure remains unexplained.
-- **Rate-limit tests (fixed, `da72857`):** the "general /api rate limiter" test timed out twice, on
-  Jest's 5 s default. It and the quiz-session limiter test exhaust real limits by sending hundreds
-  or tens of requests: 2.4 s and 1.3 s on an idle machine, 5–12.5 s under CPU load. Under load they
-  failed reproducibly, so they now have an explicit 30 s timeout. It's a test-only change; under
-  the same load they then passed every run.
-- **`passwordPolicy.test.js` timeout (not changed):** it happened during an 11-minute freeze of the
-  whole test process (no log output for 666 s), most likely the machine sleeping. The test
-  normally takes 0.6–1.1 s.
-- **`rejects limit= with 400` (not changed; cause unknown):** the test received a 400 with no JSON
-  body, and the request never appeared in the app's request log, so it didn't reach Express. The
-  test normally takes about 15 ms and didn't fail under load.
-
-## 3. Breaking API changes and how the frontend was updated
-
-In every case, the frontend was updated in the same commit.
-
-| # | Change | Commit | Frontend update |
+| # | Audited item | Fix | Commit(s) |
 |---|---|---|---|
-| 1 | `POST /api/v1/users/user-progress` removed. Scoring happens only through the new `POST /api/v1/quiz/sessions`, `/:sessionId/next`, `/:sessionId/answer` and `/:sessionId/reveal` | `551a7d4` | `api.js` and `questions.js` switched to the session endpoints |
-| 2 | Answer responses: `alreadyMastered` replaced by `pointsWithheldReason` (`not_first_attempt`, `already_mastered` or `null`); the public `sessionId` became a random token instead of the database id | `3c0445b` | `questions.js` shows the right message for a 0-point correct answer; the token is opaque to the client, so nothing else changed |
-| 3 | `GET /api/v1/questions/study` requires login (401 for guests) and excludes today's Daily questions; `GET /challenges/daily` adds `nextResetAt` | `9b35735` | `study.js` requires login; `daily.js` and `daily.html` show the reset countdown |
-| 4 | Question `topics` replaced by `primaryTopic` (required, canonical) and `secondaryTopics`, in responses and in admin create/update payloads | `39aa508` | `admin_dashboard.js`, `manage-questions.js`, `questions.js`, `study.js`, `daily.js`, the new `topicTaxonomy.js` and the admin/quiz views |
-| 5 | Admin authentication moved to its own cookie:<br>• `POST /admin/login` no longer returns `data.token`, and admin routes no longer accept `Authorization: Bearer`<br>• state-changing admin routes (including `POST /questions/add`) require the admin CSRF token<br>• new `POST /admin/logout` and `GET /admin/me` | `98b06d7` | `api.js` and every admin page (`admin_login.js`, `admin_dashboard.js`, `manage-questions.js`, `users.js`, `contacts.js`, new `admin_entry.js`); all `localStorage` token use removed |
-| 6 | Session and CSRF behaviour:<br>• CSRF token HMAC-bound to the session<br>• in production, cookies renamed `__Host-token`, `__Host-csrfToken`, `__Host-adminToken` and `__Host-adminCsrfToken`<br>• login and `/me` return `csrfToken` in the body<br>• new `GET /auth/me`<br>• a password change invalidates the current session too | `98b06d7` | `api.js` takes the CSRF token from login or `/me` and redirects on 401; `header_logic.js`, `load_sidebar.js`, `index.js` and `questions.js` use `/auth/me`; `settings.js` logs out after a password change |
-| 7 | Contact form sends no auto-reply to the submitter | `98b06d7` | none needed (the response shape is unchanged) |
-| 8 | Production only: `/metrics` needs `Authorization: Bearer $METRICS_TOKEN` (404 if unset), and `/api-docs` is off unless `ENABLE_API_DOCS=true` | `98b06d7` | none (not used by the frontend) |
-| 9 | `POST /api/v1/questions/:id/check` removed (404) | `c71a7d4` | the unused `api.checkAnswer` helper removed |
-| 10 | `POST /admin/login` answers an unknown or non-admin username with 401 "Invalid credentials" (previously 404 "Admin not found") | `576b69b` | none needed (the admin login page already shows the returned message) |
-| 11 | Admin routes answer a missing, malformed, expired or revoked admin session with **401** (a missing cookie was 403); 403 now means a valid session that isn't an admin, including a demoted admin (was 401) | `bf930af` | none needed: `api.js` already sends any admin-scope 401 to the admin login, which now also happens mid-page (Playwright `admin.spec.js`) |
-| 12 | Authentication and rate-limit errors now use the central envelope `{ success: false, data: null, error: { message, details }, meta }` instead of `{ error: "…" }` or, for the general limiter, plain text. Message texts changed (e.g. "Unauthorized. No token provided." → "Authentication required."). `/metrics` 401/404 now have a JSON body, and the `/readyz` 503 body moved into `error.details` | `3c09044` | none needed: `api.js` already read `error.message`, so pages now show the real message for 429s (Playwright `errors.spec.js`) |
-| 13 | User authentication no longer accepts `Authorization: Bearer`, and `Authorization` is no longer a CORS-allowed request header | `1994baf` | none needed (the frontend never sent it) |
-| 14 | `GET /users/leaderboard?limit=` outside 1–100, or non-integer, now gets **400** (was silently clamped or replaced by 50). A malformed admin `:id` now gets 400 "Validation failed" (was 400 "Invalid identifier.") | `3f0ec00` | none needed (the leaderboard page always sends `limit=50`; admin pages send real ids) |
-| 15 | Stable topic ids (after the audit, branch `feature/concept-graph`, `docs/CONCEPT_GRAPH.md` §5). Topics are stored and passed by id (`mutability`, `lists`, …), never by display name:<br>• `primaryTopic`/`secondaryTopics` in question responses and admin create/update payloads, `?topics=` on `/questions`, `/questions/study`, `/questions/random` and `/admin/questions`, the `topics` body field of `POST /quiz/sessions`, and `topic` in `GET /users/topic-mastery` are ids; a display name now gets **400**<br>• `GET /questions/topics` returns `[{ id, name }]` sorted by name (was an array of name strings)<br>• new `GET /api/v1/topics` returns the full taxonomy as `[{ id, name }]`<br>• fixes the comma bug: "Names, Mutability & Identity" was split on its comma by `?topics=`, so filtering by it failed with 400 | `b4350f5` | `topicTaxonomy.js` removed; new `topics.js` loads names from `GET /api/v1/topics`. `questions.js`, `study.js`, `admin_dashboard.js`, `manage-questions.js`, `daily.js` and `account.js` send ids and show names (Playwright `topics.spec.js`). Existing data: `scripts/migrateTopicIds.js` (local dev database) |
+| 1 | Scoring decided by the client | Server-side `QuizSession`: the server serves each question and decides correctness, attempts, timing and points | `551a7d4`, `3c0445b` |
+| 2 | Quiz mode supplied by the client | Mode fixed at session start; `POST /users/user-progress` removed | `551a7d4` |
+| 3 | Repeat-answer points farming | Points only for a first-attempt correct answer, once per question (`everCorrect`) | `551a7d4`, `3c0445b` |
+| 4 | Study mode public, leaking the day's Daily answers | Study requires login and excludes today's Daily set; `POST /questions/:id/check` removed | `9b35735`, `c71a7d4` |
+| 5 | Daily Challenge seed, time zone, freezing | Asia/Yerevan day, secret HMAC-SHA256 seed, frozen `DailyChallengeSet`, 503 without the secret | `9b35735`, `f38ea66` |
+| 6 | `topicStats` counted attempts | Mastery computed live from `UserAnsweredQuestion` and `AnswerEvent` | `3c0445b`, `442ca04`, `120e5ae` |
+| 7 | Orphaned data on question or account deletion | Cascades on question deletion; account deletion removes every user-linked record | `442ca04`, `c12a630` |
+| 8 | Classic exclusion client-side | Server excludes first-attempt-correct questions; "Practice again (no points)" | `551a7d4`, `442ca04` |
+| 9 | Username case, avatar projection, leaderboard row | Case-insensitive unique `usernameLower`, avatar not read by default, server-computed `isCurrentUser` | `442ca04` |
+| 10 | No token invalidation | `tokenVersion` in every JWT, bumped on ban, password change and reset | `98b06d7` |
+| 11 | Admin token in `localStorage` | Separate httpOnly admin cookie with admin-bound CSRF | `98b06d7` |
+| 12 | CSRF and cookie hardening, login-state detection | `__Host-` cookies in production, HMAC-bound CSRF token, `GET /auth/me` | `98b06d7`, `efe859c`, `2ca18a0` |
+| 13 | Contact auto-reply echoed content | Auto-reply dropped; message stored and sent to the admin only | `98b06d7` |
+| 14 | Reset tokens in plain text | SHA-256 hash stored, compared in constant time | `98b06d7` |
+| 15 | `/metrics`, `/api-docs` public; no `trust proxy` | `TRUST_PROXY` hop count, limiters keyed by user/IP, `/metrics` bearer token, `/api-docs` flag | `f38ea66`, `120e5ae`, `98b06d7` |
+| 16 | 92 free-text tags on 47 questions | 11 canonical topics (16 after the conversion), one required primary topic | `39aa508`, `732d281` |
 
-**Additive changes (not breaking):**
-- `canPracticeAgain` / `practiceMode`, and `isCurrentUser` on leaderboard rows (`442ca04`);
-- `GET /questions/stats` (`1d379b4`);
-- `GET /validation-rules` (`e32468e`).
-- after the audit (branch `feature/concept-graph`, `docs/CONCEPT_GRAPH.md` §6): `GET /concept-graph`;
-  the optional admin-only `distractors` field on questions; `distractor.feedbackMaxLength` in
-  `GET /validation-rules`.
+**Found and fixed along the way** (not among the 16; detail in `AUDIT.md`): the `MONGODB_URI`
+name (`13fce23`), the About page's question count (`1d379b4`), the avatar size limit and its
+picker (`93dafed`, `0942d13`), the change-password rule (`c6eb877`), admin login and user login
+revealing which accounts exist (`576b69b`, `36f0ae3`), the password rule defined once
+(`e32468e`), the landing-page race (`2ca18a0`), password trimming (`9486d78`), account-deletion
+scope (`c12a630`) and the dashboard's two accuracy labels (`d16e14d`).
 
-**Deployment-level effects:** a one-time logout of every user and admin (new cookie names), and
-invalidated outstanding reset links. The deployment checklist lists both.
+**Verified-findings round** (findings of the Phase 5 annotation pass, re-checked with live
+requests): admin auth answers 401 for no valid session and 403 only for a non-admin (`bf930af`);
+every error uses the central envelope, rate limiters included (`3c09044`); cookie-only user
+authentication (`1994baf`); one user lookup per request (`8432a3d`); the Daily Challenge schema
+moved into `validators/` (`4fa9563`); Zod validation for the leaderboard `limit` and admin `:id`
+(`3f0ec00`).
 
-## 4. Every DECISION and what was chosen
+**Phase 5** added coverage measurement, the first Playwright suite, Swagger annotations for every
+endpoint with a sync test, and a local benchmark (`6a29b92`). **Phase 6** rewrote the system
+description to match the code (`290a7c5`).
 
-"Owner" means the project owner decided, either when asked at a DECISION point or in advance in the
-task instructions. "Implementation" means the choice was made during the work and reported; it
-wasn't specified in the instructions.
+**Breaking API changes**, each shipped with its frontend update in the same commit: scoring only
+through `/quiz/sessions` (`551a7d4`, `3c0445b`); Study login and `nextResetAt` (`9b35735`);
+`primaryTopic`/`secondaryTopics` (`39aa508`); admin cookie authentication and the CSRF scheme
+(`98b06d7`); removed `/questions/:id/check` (`c71a7d4`); auth status codes and the error envelope
+(`576b69b`, `bf930af`, `3c09044`, `1994baf`, `3f0ec00`); stable topic ids (`b4350f5`). The full
+table is in the earlier report (`git show 61159f8:docs/FINAL_REPORT.md`, §3). For users the
+deploy meant a one-time logout (new cookie names) and invalidated reset links.
 
-### Phase 1 — server-authoritative quiz sessions
+## 3. Concept graph
 
-| Decision | Chosen | By |
-|---|---|---|
-| DECISION 1: Blitz pause on a wrong answer | No pause; the deadline is fixed server-side when the question is served and never extended | Owner |
-| DECISION 2: points across sessions | First-attempt-correct only, once per question ever; repeats and attempt-2/3 answers earn 0 but still count toward accuracy | Owner (narrowed to "first attempt" in the follow-ups) |
-| DECISION 3: points already farmed | Left untouched; `backend/scripts/resetFarmedPoints.js` written (dry-run by default) but **never run** | Owner |
-| DECISION 4: guest `AnswerEvent`s | Not recorded (no durable identity) | Owner |
-| Shared 3-attempt cap in Classic and Blitz | Kept deliberately, to stop brute-forcing options within the Blitz deadline | Owner (confirmed in the follow-ups) |
+Branch `feature/concept-graph`, merged with `fix/real-data-audit` (`2a7d11a`); detail in
+`docs/CONCEPT_GRAPH.md`.
+- **Stage 1** (`8859378`): the design, approved by the owner.
+- **Stable topic ids** (`b4350f5`): topics are stored and passed by id, display names live only in
+  the config. This also fixed a live bug: filtering by "Names, Mutability & Identity" split the
+  name on its comma and failed with 400.
+- **Stage 2** (`55d4cca`, `2c35c6f`): `backend/config/conceptGraph.js` with 16 topic nodes, 14
+  prerequisite edges and 57 misconceptions, checked acyclic by tests; optional `distractors`
+  (wrong-option tags) on questions; the misconception and time-out recorded on each answer event;
+  `GET /concept-graph`.
+- **Stage 3** (`d5fa957`): 39 of the seed questions' 275 wrong options tagged (on 18 of the 47
+  questions), reviewed and approved by the owner.
+- **Reference Python version and `npm run verify-questions`** (`33f8fe6`, `37d37c0`): every
+  question's snippet is run on each available Python and its real output compared with the stored
+  answer. Seed fixes followed for the snippets whose output depended on the Python version or
+  on set order (`0228f55`, `3b02090`).
 
-### Phase 2 — Study mode and Daily Challenge
+No learner-facing feedback uses the tags yet, and no adaptive selection exists (system
+description §19).
 
-| Decision | Chosen | By |
-|---|---|---|
-| Study mode access | Login required; today's Daily set excluded | Owner |
-| Daily Challenge day boundary | Asia/Yerevan (not UTC); next reset shown on the page | Owner |
-| Daily Challenge seed | HMAC-SHA256(secret, date) → mulberry32 → Fisher–Yates; the set is frozen per day | Owner (in advance) |
-| Daily answers as evidence | Count toward streaks, accuracy and mastery like quiz answers; the flat 20-point bonus is paid separately | Owner |
-| Missing seed secret | Startup warning; 503 only when a new day's set is needed; no fallback seed | Owner |
+## 4. Production conversion and the real-data audit (2026-10-01)
 
-### Phase 3 — data consistency, statistics and taxonomy
+Production ran commit `9b0d8b4` (2025-04-05) plus 11 files changed on the server, with data the
+code didn't explain: answers stored as `correctAnswer`, 98 questions not in the seed set, 247
+quiz sessions of an old model, 4 case-insensitive username collisions (`FIX_PLAN.md`,
+"Deployment preparation").
+- **`backend/scripts/productionMigration.js`** (`8af0dbb`): one ordered, idempotent conversion in
+  10 steps plus verification, from `correctAnswer → answer` to building every v2 index. The
+  connection string comes only from `--uri`; it is a dry run by default, `--apply` asks for the
+  database name, it refuses before any write on unexpected data, and it prints counts and ids
+  only. The five new topics (Classes & Objects, Inheritance & MRO, Scope & Namespaces, Generators
+  & Iterators, Exceptions) joined the taxonomy for the 67 production questions that belong to
+  them (`3a831d0`).
+- **Rehearsal** (`bea21ba`): the backup restored into a fresh local database, dry run, apply, a
+  second apply changing nothing, and v2 smoke-tested against it in a browser.
+- **The owner converted production on 2026-10-01**: READY TO REOPEN. The username collisions were
+  resolved by the owner (READY TO REOPEN requires every user to have `usernameLower`).
+- **Real-data audit** on an exact local copy (`fix/real-data-audit`): case-sensitive emails
+  (now lowercase everywhere, and `scripts/lowercaseEmails.js` for the 3 stored mixed-case
+  emails, `a5682b2`), the empty last page of paged lists (`c555c04`), Next and exhausted-attempt
+  states in Classic/Survival (`a4cb3c2`), explanation line breaks (`a4e1641`), id and code in the
+  admin question list (`aac5988`), the favicon (`322cca6`), CORS limited to `CLIENT_URI` in
+  production (`fcb7677`), and the verifier's rule for output followed by an error (`ae563bb`).
+- **Round 1 of the content fixes** (§8 below) was applied on production by the owner before
+  reopening.
 
-| Decision | Chosen | By |
-|---|---|---|
-| Topic mastery source | Computed live from `UserAnsweredQuestion` and `AnswerEvent` (chosen over a recompute script) | Owner |
-| Classic exclusion scope | Only first-attempt-correct (`everCorrect`) questions; "Practice again (no points)" and "Widen filters" when the pool is exhausted | Owner |
-| Case-insensitive usernames | Enforced (`usernameLower`, unique); backfill and duplicate-report scripts written, not run on real data | Owner |
-| General `/api` limiter | Keyed by user and by guest IP, 1000/15 min each (the per-user budget was 300 until v2.1 QA, finding F-01) | Owner |
-| `TRUST_PROXY` | Exact hop count; startup warning if set to `true` | Owner |
-| Thin-attempt accuracy | A "measuring" level below 3 attempts (`MIN_ACCURACY_EVENTS = 3`) | Owner |
-| Taxonomy | 11 canonical topics; one required primary plus optional secondary; filters match either; mastery uses the primary only | Owner |
-| Thin and empty topics | Keep all 11 (no merging); hide zero-question topics; "Not enough questions yet" below 3 questions; a "Content gaps" section in AUDIT.md | Owner |
+## 5. QA of v2.1 (2026-10-02)
 
-### Phase 4 — security
+Branch `qa/v2.1`, merged as `f12456b`. TODO(author): the full QA report
+(`tmp/qa/QA_REPORT.md`) isn't committed; its total number of findings isn't recorded in the
+repository. The fixes that are:
+- quiz: a correct retry replaces "try again", and the result is announced to screen readers
+  (`6791baa`, `1be7fef`);
+- forgot password accepts every address registration accepts (`6ea7c8c`); avatars only real JPG,
+  PNG or WebP (`a5d7255`);
+- the general rate limit 1000 requests per 15 minutes per logged-in user, as for guests
+  (`0457dd7`, finding F-01);
+- dark theme contrast on hovered buttons (`2f31adf`); `inline code` in explanations (`b1dcf20`);
+- requests cancelled by leaving a page no longer run error handling (`851f370`); the latest
+  request wins in the question, users, contacts and Study lists (`223456d`, `7791ab1`,
+  `3cdc117`, `9e11ea6`);
+- the content findings C-01 to C-37, proposed as round 2 of the content fixes (§8);
+- CI on GitHub Actions (`dd3ab9d`): backend, `verify-questions` on Python 3.9 and 3.14, and
+  Playwright in Chromium, Firefox and WebKit, with rate-limit tests on servers of their own
+  (`38a6533`) and one retry in CI (`f304b26`).
 
-| Decision | Chosen | By |
-|---|---|---|
-| Admin authentication | Separate httpOnly cookie with the same (HMAC) CSRF scheme; all `localStorage` use removed | Owner (in advance) |
-| CSRF | `__Host-` prefix in production, HMAC bound to the session; plain http keeps working in development | Owner (in advance) |
-| Contact auto-reply | Dropped entirely; message still stored and sent to the admin | Owner (in advance) |
-| `/metrics` and `/api-docs` | Bearer token from env in production; `/api-docs` off unless `ENABLE_API_DOCS=true` | Owner (in advance) |
-| Content-Security-Policy | Inline scripts and handlers moved to external files; no `'unsafe-inline'` for scripts | Owner (in advance) |
-| CSRF token in the response body | Returned by login and `/me`, because the API is on a different host from the frontend | Implementation |
-| `MONGO_URI` → `MONGODB_URI` | Read `MONGODB_URI`, fall back to `MONGO_URI` with a startup warning | Owner |
+## 6. Admin panel (merged 2026-11-27)
 
-### Phase 5 — testing and tooling
+Branch `fix/admin-ui`, merged as `19affe1`:
+- the learner app's shell on every admin page, cards and readable tables, editing in a side
+  panel, errors shown inline instead of `alert()` (`dac613d`);
+- the answer picked by clicking an option, secondary topics as checkboxes, totals and page
+  numbers on every list, a reworked sign-in (`da2a3cb`).
+New Playwright tests: `adminLayout.spec.js`, `adminForms.spec.js`.
 
-| Decision | Chosen | By |
-|---|---|---|
-| Coverage | Real line and branch coverage over all runtime code | Owner (in advance) |
-| Playwright | A minimal smoke suite, including the About page and login/logout | Owner (in advance) |
-| Swagger | Annotate every endpoint; a test keeps the spec in sync with the routes | Owner (in advance) |
-| BullMQ email queue | Skipped; documented as future work | Owner (in advance) |
-| Benchmark target | Localhost by default, anything else only via an explicit `--url`; one local run recorded | Owner (in advance) |
-| Benchmark rate limits | `BENCHMARK_DISABLE_RATE_LIMITS`, honoured only outside production | Implementation |
+## 7. Dependencies, runtime and server preparation (2026-11-27 to 12-04)
 
-### Follow-ups
+- `npm audit fix` in backend and frontend, within the existing ranges (`80dc296`); nodemailer
+  6.10.1 → 10.6.2 for 22 advisories, with tests of the emails it builds (`c24681d`); cross-spawn
+  7.1.2, dev only (`3b32c10`).
+- CI on Node 22.22.0 and MongoDB 8.0.11, the production server's versions (`4202845`).
+- An optional `HOST` listen address and the client IP on every request-log line (`c029cb2`,
+  `5749a55`).
+- Runbook §9 for the server: nginx, pm2 as `haykuhi`, Node 22 (`1a28424`, `24f79b0`).
+- Local setup: MongoDB in `~/mongodb`, the repository out of iCloud-synced folders (`6c3581d`).
 
-| Decision | Chosen | By |
-|---|---|---|
-| Public `POST /questions/:id/check` | Removed, since nothing used it | Owner |
-| Avatar body limit | 1 MB on the profile route only | Owner |
-| Password rule | One definition, served to the frontend by `GET /validation-rules` | Owner |
-| Avatar picker limit | The real maximum after base64, 374,982 bytes (366 KB), checked before upload | Owner |
-| Login errors and timing (user and admin) | One generic error, equal bcrypt work | Owner |
-| Password trimming | Never trimmed, anywhere | Owner |
-| Account deletion scope | User plus `UserAnsweredQuestion`, `AnswerEvent`, `QuizSession` and pending reset keys; contact messages kept | Owner (contact messages kept: implementation) |
-| Dashboard accuracy labels | "Questions answered correctly" and "Attempts correct", with visible help text rather than hover-only tooltips | Owner (visible help text: implementation) |
-| System description | Title unchanged, with a TODO(author) note; design decisions, test-caught bugs and honest limitations added | Owner |
+## 8. Content fixes
 
-### Verified-findings round
+All by script (`backend/scripts/applyContentFixes.js`, `d91302e`): each question changes only if
+every field still has its expected value; it refuses everything on any unexpected state or a
+dropped misconception tag, writes are guarded, every fixed question must pass the validators, and
+a second run changes nothing. Rehearsed on local copies first, applied on production by the owner.
 
-| Decision | Chosen | By |
-|---|---|---|
-| Admin auth status codes | 401 for no valid session (missing, malformed, expired, revoked, banned or deleted); 403 only for a valid non-admin session | Owner |
-| Error shape | One central envelope for every error, including all rate limiters and the auth middleware | Owner |
-| `/metrics` and `/readyz` errors | Also moved to the envelope; the `/readyz` 200 body is unchanged | Implementation |
-| User Bearer tokens | Removed entirely; cookie-only authentication; no CSRF token without a real session | Owner |
-| `Authorization` CORS header | Removed from the allowed request headers | Implementation |
-| Duplicate user lookups | One memoized session check per request, shared by `optionalAuthenticate` and `authenticateToken` (rather than only deleting the duplicate mounts) | Owner (memoization: implementation) |
-| Daily Challenge submission schema | Moved into `validators/challengeValidators.js` | Owner |
-| Leaderboard `limit` and admin `:id` | Zod-validated, 400 on invalid input | Owner |
-| Quiz `:sessionId` | Kept as a uniform 404 for malformed, unknown or other users' session tokens (a deliberate Phase 1 design), not changed to 400 | Owner (proposed during implementation, then confirmed) |
-| e2e harness | Seeds one admin account; sets `EMAIL_USER`/`EMAIL_PASS` empty so a run never sends real email | Implementation |
+| Round | File | Questions | Approved | On production |
+|---|---|---|---|---|
+| 1 (real-data audit) | `contentFixes.json` | 20 | 2026-10-01 | before reopening; TODO(author): the exact date |
+| 2, part 1 (v2.1 QA: the 5 majors and every "answer stands out by its format" item) | `contentFixes2.json` | 13 | 2026-12-09 | 2026-12-11, before the apps started (runbook 9.3b) |
+| 2, part 2 (wording, error naming, difficulty labels, typos, weak distractors; C-09's explanation) | `contentFixes3.json` | 26 + C-09 (27 entries) | 2026-12-14 | 2026-12-16, content-only update (runbook §11) |
 
-## 5. Remaining TODO(author) items
+The seed questions among them (C-09, C-13, C-14) were synced into `backend/database/questions.json`
+in the commit of each approval (`37d3972`, `43106d4`), so local and dev databases can't get the old
+text back. Every rehearsal ended with all 145 questions passing `verify-questions` on Python 3.9
+and 3.14 and the migration dry run saying READY TO REOPEN.
 
-These are every `TODO(author)` marker in the repository, excluding the rule text in `CLAUDE.md` and
-the instructions in `FIX_PLAN.md`. Line numbers are as of the commit that brings this report up
-to date.
+## 9. CI work (2026-12-04 to 12-07)
 
-**`docs/PYQUIZ_CURRENT_SYSTEM_DESCRIPTION.md`**
+- **Ubuntu 24.04 pin** (`0d00d28`): `ubuntu-latest` moved to Ubuntu 26.04, which has no Python
+  3.9 for the verifier job (failing at setup since 2026-11-27). Every job now runs on
+  `ubuntu-24.04`, the production server's Ubuntu.
+- **The migration-test hang** (`02f60d8`, `f0bc8ac`, `c548bb6`, `48235a1`): on MongoDB 8.0.11 the
+  `--apply` child of `productionMigration.test.js` stalled in step 10 (indexes) and was killed at
+  240 s. The test ran it with `spawnSync`, which blocks Jest's event loop, while the memory
+  server's `mongod` writes its log to a pipe read on that loop. All script tests now run their
+  scripts asynchronously through `tests/testUtils/runScript.js`; `--apply` then took 562 ms. The
+  exact stall mechanism isn't proven (that run logged 45,527 bytes, under the 64 KiB pipe
+  buffer); not blocking the loop is what fixed it.
+- **Jest not exiting** (`7be7407`, `a3294af`): after every test passed, a `MessagePort` kept Jest
+  alive. It was pino's `pino-pretty` worker thread, which `config/logger.js` started in every
+  non-production environment, `NODE_ENV=test` included. Under test there is no transport now.
+  The test step got a 10-minute limit.
+- **Flaky e2e tests**: a cancelled fetch reported by WebKit as an access-control failure, which
+  isn't a CORS block (`3a61ebc`); the admin edit-panel race and clicks lost to smooth scrolling
+  in WebKit, fixed with smooth scrolling only under `prefers-reduced-motion: no-preference` and
+  the suite running with reduced motion (`ebd07fa`; before: 3 missed clicks in 75 flows, after:
+  0 in 75). Browser-internal `page.goto` load-event hangs, mostly in Firefox, are absorbed by the
+  one CI retry (`dcc3a04`); no fix is planned.
 
-| Line | What is needed |
-|---|---|
-| 3 | Final thesis title (the document title was deliberately not changed) |
-| 126 | NFR-9: no automated accessibility test exists; add one or qualify the requirement |
-| 127 | NFR-10: define a performance target, if the thesis needs one |
-| 583 | Deployment diagram: the reverse proxy / TLS product and hop count |
-| 587 | Deployment diagram: MongoDB hosting and region |
-| 595 | §8.1: the actual hosting environment (provider, server or container setup, reverse proxy, process manager, whether Redis is used in production) |
-| 1025 | §14: no automated accessibility audit (axe or Lighthouse); add one if the thesis makes claims beyond the listed practices |
-| 1033 | §15 Related Work: write the section |
-| 1039–1048 | §15 comparison table: every cell for Kahoot, Quizlet, W3Schools/Real Python quizzes, LeetCode and HackerRank, plus PyQuiz's "Free to use" |
-| 1052 | §16 Pedagogical Background: write it with cited sources |
-| 1057 | §16.1: retrieval practice and the testing effect, with citations |
-| 1062 | §16.2: gamification in education, with citations |
-| 1079 | §17: any learning-outcome claim needs the user study |
-| 1111 | §18.1: production-like benchmark numbers, if needed |
-| 1116 | §18.2 User study: participants, procedure, questionnaire as administered, results (SUS score), discussion |
+## 10. Deploy and updates
 
-**`docs/evaluation/questionnaire.md`**
+- **2026-12-11, `v2.2.0` (`79283c9`), runbook §9** (by the owner): the code, both `.env` files,
+  nginx forwarding the client's address, pm2; round 2 part 1 applied before the apps started;
+  every 9.5 smoke-test check passed. Corrections from the real deploy went into the runbook
+  (`a65ffda`): PyQuiz's own database user with `authSource=admin`, a login test first (9.3a), the
+  scripts run on the server against `127.0.0.1:27017`, `MONGODB_URI` with `127.0.0.1`, not
+  `localhost`. Backup: `pyquiz-before-round2-2026-12-11.gz`.
+- **2026-12-14, `v2.2.1` (`dba6c3f`), runbook §10** (the first routine update): the
+  password-reset email had landed in spam with SPF, DKIM and DMARC passing; it now has "PyQuiz"
+  as sender and plainer wording (`d55a34c`). Every 10.3 check passed.
+- **2026-12-14, production `npm audit`**: the frontend clean; the backend has 4 advisories
+  published 2026-12-04 to 12-10 (MongoDB driver 6.20.0 via mongoose 8: SRV redirection critical,
+  `timeoutMS` reply mix-up high, OIDC moderate; glob via swagger-jsdoc moderate). None applies to
+  production, whose `MONGODB_URI` is a plain `mongodb://` string to `127.0.0.1` without
+  `timeoutMS`, with password authentication. The only fix is mongoose 9 (`FIX_PLAN.md`, open item
+  3).
+- **2026-12-16, `v2.2.2` (`993af38`), runbook §10**: round 2 part 2 approved and C-09's seed text
+  synced. Every 10.3 check passed (`git describe` `v2.2.2`, pm2 online, `/readyz`
+  `{"ready":true,"dbState":1}`).
+- **2026-12-16, round 2 part 2, runbook §11** (content-only, no restart): 27 to apply, 27 of 27
+  applied, a second dry run 0; part 1 still 13 already applied; the migration dry run planned no
+  seed change and said READY TO REOPEN with no WARN. Backup:
+  `pyquiz-before-round2-part2-2026-12-16.gz`, on the server and the Mac.
 
-| Line | What is needed |
-|---|---|
-| 4 | Review every item, choose the final set, and obtain any institutional approval |
-| 9 | Study purpose, consent and anonymisation statement, participant tasks, time needed |
-| 32 | Check the SUS item wording against the original source and add the citation |
-| 84 | Before the study: sample size and recruitment, the analysis plan for Part C, how open answers are coded, and a note that perception is not a learning measure |
+## 11. Tests and coverage
 
-### 5.1 Owner actions that are not TODO markers
+Coverage is measured by `npm run test:coverage` over all runtime backend code (everything except
+the one-off `scripts/` and `database/` tools).
 
-- **Production deployment.** Follow the checklist at the end of `docs/AUDIT.md`: HTTPS; the env
-  variables (`MONGODB_URI`, `JWT_SECRET`, `DAILY_CHALLENGE_SEED_SECRET`, `TRUST_PROXY`,
-  `METRICS_TOKEN`, `CLIENT_URI`, email); a backup; the username backfill and duplicate check; the
-  topic-migration dry run and apply; deploying backend and frontend together with cache-busting;
-  and the smoke test. None of these has been run against production.
-- **`resetFarmedPoints.js`.** Decide whether to run it (DECISION 3 left it unrun).
-- **Known limitations kept deliberately.** `tsc` with `checkJs` off (1,564 errors if enabled), and
-  the unwired BullMQ email queue.
-- **Content gaps.** Add questions for Numbers & Arithmetic (0), Tuples (1) and Indexing & Slicing
-  (2), with a target of at least 3 primary questions each.
-- **Merge.** Review and merge `fix/review-weaknesses` into `main`; this report does not do it.
+| | Before (`d8ad91e`) | After the audit (`3f0ec00`) | 2026-12-09 (`ebd07fa`) | Now (`61159f8`) |
+|---|---|---|---|---|
+| Backend tests (Jest + Supertest) | 89 in 9 suites | 265 in 33 suites | 391 in 46 suites | 394 in 46 suites |
+| Playwright tests | none | 16 | 63 in 21 files, per browser | 63 in 21 files, per browser (189 in CI's three browsers) |
+| Lines | 77.69% | 90.17% | 90.95% | 90.98% (1473/1619) |
+| Branches | 50.39% | 76.15% | 76.92% | 76.92% (550/715) |
+| Statements | 77.19% | 89.87% | 90.79% | 90.82% (1515/1668) |
+| Functions | 72.57% | 90.80% | 92.09% | 92.12% (269/292) |
+
+The "Now" column was measured on 2026-12-16 on the owner's laptop (Node v24.22.0), at `61159f8`, the commit
+before this report: all 394 tests passed under coverage. The three tests added since 2026-12-09: the seed file holding the approved round-2 fixes
+(`37d3972`, extended to part 2 in `43106d4`) and two for the password-reset email (`d55a34c`).
+
+`npm run lint` is clean, and `npm run typecheck` passes, but it is a syntax check only
+(`checkJs` off; 1,564 errors if enabled, system description §19). CI on `main` at `61159f8` (run 49773546300): backend
+(lint, typecheck, tests, build), question answers on Python 3.9 and 3.14, and Playwright in
+Chromium, Firefox and WebKit, all green.
+
+## 12. Open items
+
+**Planned or proposed, not done:**
+- **Misconception tags for the 98 production-only questions**: proposed on the branch
+  `content/tags-proposal` (`docs/TAG_PROPOSALS.md`: 29 of 728 wrong options tagged, on 19
+  questions), awaiting the owner's review; not applied. Its tags for the 13 questions whose options
+  part 2 changed use part 2's options, which are now on production.
+- **mongoose 9 (MongoDB driver 7.x)** on its own branch, for the 2026-12-14 advisories; until
+  then `MONGODB_URI` stays `mongodb://` without `timeoutMS` (`FIX_PLAN.md`, open item 3).
+- **Python 3.9 → 3.10** as the oldest verified version: a later decision (`5d5babb`).
+- **Content gaps**: Numbers & Arithmetic and Tuples have 1 primary question each, Indexing &
+  Slicing 2; Classes & Objects has 17, all easy (system description §19).
+- **Known limitations kept deliberately**: `typecheck` without `checkJs`, the unwired BullMQ email
+  queue, no adaptive question selection (system description §19).
+- **`resetFarmedPoints.js`**: never run; production had no points at the conversion, so it would
+  affect 0 users (`FIX_PLAN.md`, "Migration list").
+
+**`TODO(author)` items** (the owner's to fill in):
+- `docs/PYQUIZ_CURRENT_SYSTEM_DESCRIPTION.md`: the thesis title; NFR-9 and NFR-10; the hosting
+  provider and server size; the accessibility audit; §15 Related Work and its comparison table;
+  §16 Pedagogical Background (retrieval practice, gamification), with citations; §17 claims about
+  learning outcomes, which need the user study; §18.1 production-like benchmark numbers; §18.2
+  the user study itself.
+- `docs/evaluation/questionnaire.md`: the final item set and any approval, the study's purpose
+  and consent text, the SUS wording and citation, and the analysis plan.
+- `docs/DEPLOY_RUNBOOK.md`: the SSH host and user, how a username collision is renamed (§6), and
+  how to stop the app in a rollback (§8).
+- This report: the QA report's total number of findings (§5) and the date round 1 was applied on
+  production (§8).
