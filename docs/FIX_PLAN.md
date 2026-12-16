@@ -63,7 +63,13 @@ kept as history only.
      already applied; the migration dry run planned no seed change (`seed-questions 0`) and said
      READY TO REOPEN with no WARN. Backup: `pyquiz-before-round2-part2-2026-12-16.gz`, on the
      server and on the Mac.
-   - Also still open: misconception tags for the 98 production-only questions (§5 there).
+   - **Misconception tags for the 98 production-only questions** (§5 there): proposed on
+     2026-12-11 (`docs/TAG_PROPOSALS.md`: 29 tags on 19 questions, 15 sure, 14 uncertain).
+     **Decision, 2026-12-16: the 15 sure tags approved** (14 questions,
+     `backend/database/contentFixesTags.json`); **the 14 uncertain ones deferred**, to decide
+     with real answer data from `AnswerEvent`. Rehearsed on 2026-12-16 (14 to apply, 0
+     unexpected; 145 of 145 on Python 3.9 and 3.14; READY TO REOPEN, 54 tags). **Still to apply
+     on production**, by the owner: the next release (§10), then `DEPLOY_RUNBOOK.md` §11.
 2. **Docs and thesis:** `FINAL_REPORT.md` was rewritten on 2026-12-16 as the report for the whole
    project (to the live `v2.2.2`). The `TODO(author)` items in
    `PYQUIZ_CURRENT_SYSTEM_DESCRIPTION.md` (title, Related Work, Pedagogical Background, user

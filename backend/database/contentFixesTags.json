@@ -1,0 +1,397 @@
+{
+  "_comment": "Misconception tags for production-only questions, approved by the owner on 2026-12-16: the 15 \"sure\" tags of docs/TAG_PROPOSALS.md (14 questions). The 14 uncertain tags are deferred (decide with real answer data from AnswerEvent) and are not here. Applied with applyContentFixes.js --fixes contentFixesTags.json (DEPLOY_RUNBOOK.md §11). Per question, expect: the exact options and answer the tags were proposed for, and no tags yet; set: the tags. Question content only.",
+  "fixes": [
+    {
+      "id": "67e2dbc0f5addb214fc6a7fc",
+      "ref": "T-01",
+      "reason": "Approved sure tag(s) of docs/TAG_PROPOSALS.md #1: classes.self-is-optional. Options as after contentFixes2.json.",
+      "expect": {
+        "options": [
+          "what",
+          "There is no output as the pass keyword is used.",
+          "Error: TypeError",
+          "Error: AttributeError",
+          "Error: SyntaxError",
+          "Test"
+        ],
+        "answer": "Error: TypeError",
+        "distractors": []
+      },
+      "set": {
+        "distractors": [
+          {
+            "option": "what",
+            "misconceptionId": "classes.self-is-optional"
+          }
+        ]
+      }
+    },
+    {
+      "id": "67e2dddaf5addb214fc6a800",
+      "ref": "T-02",
+      "reason": "Approved sure tag(s) of docs/TAG_PROPOSALS.md #2: classes.equality-compares-attributes. Options as after contentFixes3.json.",
+      "expect": {
+        "options": [
+          "True",
+          "False",
+          "None",
+          "Error"
+        ],
+        "answer": "False",
+        "distractors": []
+      },
+      "set": {
+        "distractors": [
+          {
+            "option": "True",
+            "misconceptionId": "classes.equality-compares-attributes"
+          }
+        ]
+      }
+    },
+    {
+      "id": "67e2e007f5addb214fc6a80a",
+      "ref": "T-03",
+      "reason": "Approved sure tag(s) of docs/TAG_PROPOSALS.md #3: classes.augmented-assignment-updates-class. Options as after contentFixes2.json.",
+      "expect": {
+        "options": [
+          "12 12",
+          "12 13",
+          "hello",
+          "1 1",
+          "AttributeError: 'Test' object has no attribute 'attr1'",
+          "12 None"
+        ],
+        "answer": "12 12",
+        "distractors": []
+      },
+      "set": {
+        "distractors": [
+          {
+            "option": "12 13",
+            "misconceptionId": "classes.augmented-assignment-updates-class"
+          }
+        ]
+      }
+    },
+    {
+      "id": "67e50716f5addb214fc6a847",
+      "ref": "T-05",
+      "reason": "Approved sure tag(s) of docs/TAG_PROPOSALS.md #5: classes.augmented-assignment-updates-class (1 uncertain tag(s) deferred). Options as after contentFixes2.json.",
+      "expect": {
+        "options": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "Error",
+          "Nothing",
+          "None"
+        ],
+        "answer": "1",
+        "distractors": []
+      },
+      "set": {
+        "distractors": [
+          {
+            "option": "2",
+            "misconceptionId": "classes.augmented-assignment-updates-class"
+          }
+        ]
+      }
+    },
+    {
+      "id": "67e17359f5addb214fc6a7d9",
+      "ref": "T-06",
+      "reason": "Approved sure tag(s) of docs/TAG_PROPOSALS.md #6: types.implicit-str-number-coercion. Options as after contentFixes2.json.",
+      "expect": {
+        "options": [
+          "UserWarning has not occurred.",
+          "UserWarning has occurred.",
+          "Error",
+          "Nothing",
+          "None of the mentioned.",
+          "BaseException",
+          "None"
+        ],
+        "answer": "UserWarning has occurred.",
+        "distractors": []
+      },
+      "set": {
+        "distractors": [
+          {
+            "option": "UserWarning has not occurred.",
+            "misconceptionId": "types.implicit-str-number-coercion"
+          }
+        ]
+      }
+    },
+    {
+      "id": "67e2b6def5addb214fc6a7e5",
+      "ref": "T-07",
+      "reason": "Approved sure tag(s) of docs/TAG_PROPOSALS.md #7: exceptions.caught-exception-keeps-propagating, exceptions.most-specific-handler-wins (2 uncertain tag(s) deferred). Options as after contentFixes3.json.",
+      "expect": {
+        "options": [
+          "Error",
+          "Nothing",
+          "The end?",
+          "After fetch",
+          "Caught After fetch The end?",
+          "Caught After fetch",
+          "After fetch The end?",
+          "Bad index After fetch The end?",
+          "Bad index After fetch",
+          "Bad index The end?",
+          "Caught The end?",
+          "None"
+        ],
+        "answer": "Caught After fetch The end?",
+        "distractors": []
+      },
+      "set": {
+        "distractors": [
+          {
+            "option": "Caught After fetch",
+            "misconceptionId": "exceptions.caught-exception-keeps-propagating"
+          },
+          {
+            "option": "Bad index After fetch The end?",
+            "misconceptionId": "exceptions.most-specific-handler-wins"
+          }
+        ]
+      }
+    },
+    {
+      "id": "67e04c89be7a85e233ca8163",
+      "ref": "T-08",
+      "reason": "Approved sure tag(s) of docs/TAG_PROPOSALS.md #8: functions.default-argument-fresh. Options as after contentFixes2.json.",
+      "expect": {
+        "options": [
+          "[(1, 2)] ['Python', (1, 2)] [(1, 2)]",
+          "[(1, 2)] ['Python', (1, 2)] [(1, 2), (1, 2)]",
+          "[(1, 2)] ['Python', (1, 2)] ['Python', (1, 2), (1, 2)]",
+          "AttributeError: 'str' object has no attribute 'append'",
+          "Error"
+        ],
+        "answer": "[(1, 2)] ['Python', (1, 2)] [(1, 2), (1, 2)]",
+        "distractors": []
+      },
+      "set": {
+        "distractors": [
+          {
+            "option": "[(1, 2)] ['Python', (1, 2)] [(1, 2)]",
+            "misconceptionId": "functions.default-argument-fresh"
+          }
+        ]
+      }
+    },
+    {
+      "id": "67e05cb0be7a85e233ca8170",
+      "ref": "T-09",
+      "reason": "Approved sure tag(s) of docs/TAG_PROPOSALS.md #9: generators.map-returns-list (3 uncertain tag(s) deferred). Options as after contentFixes2.json.",
+      "expect": {
+        "options": [
+          "Error",
+          "Nothing",
+          "<class 'filter'> | [4, 8]",
+          "<class 'list'> | [4, 8]",
+          "<class 'filter'> | []",
+          "<class 'list'> | []",
+          "<class 'filter'> | [9] | []",
+          "<class 'filter'> | [9] | [4, 8]",
+          "<class 'list'> | [9] | []",
+          "<class 'filter'> |",
+          "<class 'list'> | [9] | [4, 8]",
+          "<class 'list'> |"
+        ],
+        "answer": "<class 'filter'> | []",
+        "distractors": []
+      },
+      "set": {
+        "distractors": [
+          {
+            "option": "<class 'list'> | []",
+            "misconceptionId": "generators.map-returns-list"
+          }
+        ]
+      }
+    },
+    {
+      "id": "67e2b610f5addb214fc6a7e3",
+      "ref": "T-11",
+      "reason": "Approved sure tag(s) of docs/TAG_PROPOSALS.md #11: loops.range-includes-stop (1 uncertain tag(s) deferred). Options as after contentFixes2.json.",
+      "expect": {
+        "options": [
+          "[0, 1, 2, 3, 4]",
+          "[0, 1, 2, 3, 4, 5]",
+          "[0]",
+          "[1]",
+          "[2]",
+          "[3]",
+          "[4]",
+          "[5]",
+          "StopIteration",
+          "[0, 1, 2, 3, 4, 5, StopIteration]",
+          "[0, 1, 2, 3, 4, StopIteration]",
+          "Error",
+          "Nothing",
+          "None"
+        ],
+        "answer": "[0, 1, 2, 3, 4]",
+        "distractors": []
+      },
+      "set": {
+        "distractors": [
+          {
+            "option": "[0, 1, 2, 3, 4, 5]",
+            "misconceptionId": "loops.range-includes-stop"
+          }
+        ]
+      }
+    },
+    {
+      "id": "67e2ba44f5addb214fc6a7ed",
+      "ref": "T-12",
+      "reason": "Approved sure tag(s) of docs/TAG_PROPOSALS.md #12: generators.reusable. Options as after contentFixes2.json.",
+      "expect": {
+        "options": [
+          "generator 1 StopIteration",
+          "generator StopIteration",
+          "generator 1 []",
+          "generator 1 [1]",
+          "StopIteration",
+          "1 StopIteration",
+          "Error",
+          "Nothing",
+          "None",
+          "Program executes infinitely.",
+          "generator"
+        ],
+        "answer": "generator 1 []",
+        "distractors": []
+      },
+      "set": {
+        "distractors": [
+          {
+            "option": "generator 1 [1]",
+            "misconceptionId": "generators.reusable"
+          }
+        ]
+      }
+    },
+    {
+      "id": "67e2e816f5addb214fc6a817",
+      "ref": "T-13",
+      "reason": "Approved sure tag(s) of docs/TAG_PROPOSALS.md #13: inheritance.parent-init-runs-automatically. Options as after contentFixes2.json.",
+      "expect": {
+        "options": [
+          "0",
+          "12",
+          "Box",
+          "Box2D",
+          "Box Box2D",
+          "Error",
+          "Nothing"
+        ],
+        "answer": "Box2D",
+        "distractors": []
+      },
+      "set": {
+        "distractors": [
+          {
+            "option": "Box Box2D",
+            "misconceptionId": "inheritance.parent-init-runs-automatically"
+          }
+        ]
+      }
+    },
+    {
+      "id": "67e2eb67f5addb214fc6a81d",
+      "ref": "T-15",
+      "reason": "Approved sure tag(s) of docs/TAG_PROPOSALS.md #15: inheritance.parent-init-runs-automatically (1 uncertain tag(s) deferred). Options as after contentFixes2.json.",
+      "expect": {
+        "options": [
+          "0",
+          "Box",
+          "Box2D",
+          "Box Box2D",
+          "Box2D Box",
+          "Box2D Box2D",
+          "Box Box2D Box3D",
+          "Box Box3D",
+          "Box2D Box3D",
+          "Box3D",
+          "Error",
+          "Nothing"
+        ],
+        "answer": "Box3D",
+        "distractors": []
+      },
+      "set": {
+        "distractors": [
+          {
+            "option": "Box Box2D Box3D",
+            "misconceptionId": "inheritance.parent-init-runs-automatically"
+          }
+        ]
+      }
+    },
+    {
+      "id": "67e2f1c1f5addb214fc6a829",
+      "ref": "T-16",
+      "reason": "Approved sure tag(s) of docs/TAG_PROPOSALS.md #16: inheritance.parent-init-runs-automatically (1 uncertain tag(s) deferred). Options as after contentFixes2.json.",
+      "expect": {
+        "options": [
+          "Box",
+          "Box2D",
+          "Box Box2D",
+          "Box2D Box",
+          "Box2D Box2D",
+          "Box Box2D Box3D",
+          "Box Box3D",
+          "Box2D Box3D",
+          "Box3D",
+          "Magic",
+          "Box Magic",
+          "Box Box2D Magic",
+          "Box Box2D Box3D Magic",
+          "Error",
+          "Nothing"
+        ],
+        "answer": "Magic",
+        "distractors": []
+      },
+      "set": {
+        "distractors": [
+          {
+            "option": "Box Box2D Box3D Magic",
+            "misconceptionId": "inheritance.parent-init-runs-automatically"
+          }
+        ]
+      }
+    },
+    {
+      "id": "67e038e335e5165a41bbb396",
+      "ref": "T-18",
+      "reason": "Approved sure tag(s) of docs/TAG_PROPOSALS.md #18: scope.assignment-reads-global-first. Options as after contentFixes2.json.",
+      "expect": {
+        "options": [
+          "Error",
+          "64 | 64",
+          "64 | 99",
+          "99 | 99"
+        ],
+        "answer": "Error",
+        "distractors": []
+      },
+      "set": {
+        "distractors": [
+          {
+            "option": "99 | 99",
+            "misconceptionId": "scope.assignment-reads-global-first"
+          }
+        ]
+      }
+    }
+  ]
+}

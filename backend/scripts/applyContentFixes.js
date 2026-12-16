@@ -1,15 +1,20 @@
 // Applies the owner-approved content fixes (docs/CONTENT_FIXES.md) to the
-// production questions: options, answers, explanations, code and
-// difficulty. docs/DEPLOY_RUNBOOK.md has the steps. The fixes come from
+// production questions: options, answers, explanations, code, difficulty
+// and misconception tags. docs/DEPLOY_RUNBOOK.md has the steps. The fixes
+// come from
 //   - database/contentFixes.json (the default): the first round, 20 questions;
 //   - another file in database/ named with --fixes: the second round (v2.1
-//     QA) is split in two independent files (no question is in both):
+//     QA), in two files (only C-09 is in both, with different fields):
 //       --fixes contentFixes2.json: 13 questions, to fix before reopening;
-//       --fixes contentFixes3.json: the other 26.
+//       --fixes contentFixes3.json: the other 26, plus C-09's explanation;
+//     and the approved tags for production-only questions:
+//       --fixes contentFixesTags.json: 15 tags on 14 questions.
 // The same rules apply to every file.
 //
 // For each question the data gives every field that changes, with the value
-// expected now and the new value. A question is
+// expected now and the new value; expect may also hold fields that must not
+// have changed (a tag needs the exact options it was proposed for). A missing
+// distractors field counts as no tags. A question is
 //   - applied when every field still has its expected value;
 //   - skipped when every field already has its new value (so a second run
 //     changes nothing);
@@ -40,6 +45,24 @@ const DATABASE_DIR = path.join(__dirname, '..', 'database');
 const DEFAULT_FIXES = 'contentFixes.json';
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+// A field's current value. A question without a distractors field has no
+// tags, as the model's default says: most production questions were stored
+// before the field existed.
+const current = (doc, field) => (field === 'distractors' && doc[field] === undefined ? [] : doc[field]);
+// The update filter for a fix: the question in exactly the expected state.
+// "No tags" matches a missing distractors field as well as an empty one.
+function expectedFilter(fix) {
+  const filter = { _id: oid(fix.id) };
+  const and = [];
+  for (const [field, value] of Object.entries(fix.expect)) {
+    if (field === 'distractors' && Array.isArray(value) && !value.length) {
+      and.push({ $or: [{ distractors: { $exists: false } }, { distractors: { $size: 0 } }] });
+    } else {
+      filter[field] = value;
+    }
+  }
+  return and.length ? { ...filter, $and: and } : filter;
+}
 const log = (line = '') => console.log(line);
 const oid = (id) => new mongoose.Types.ObjectId(id);
 
@@ -80,11 +103,13 @@ async function plan(db, fixes) {
       continue;
     }
     const fields = Object.keys(fix.set);
-    if (fields.every((f) => same(doc[f], fix.set[f]))) {
+    if (fields.every((f) => same(current(doc, f), fix.set[f]))) {
       result.done.push({ fix });
       continue;
     }
-    const mismatched = fields.filter((f) => !same(doc[f], fix.expect[f]));
+    // Every expected field, also one the fix doesn't change: a tag is only
+    // valid for the exact options it was proposed for.
+    const mismatched = Object.keys(fix.expect).filter((f) => !same(current(doc, f), fix.expect[f]));
     if (mismatched.length) {
       result.unexpected.push({ fix, problem: `current content doesn't match the expected value of: ${mismatched.join(', ')}` });
       continue;
@@ -159,7 +184,7 @@ async function main() {
     for (const { fix } of apply) {
       // Guarded by the expected values: a question edited since the plan is
       // not overwritten.
-      const filter = { _id: oid(fix.id), ...fix.expect };
+      const filter = expectedFilter(fix);
       written += (await db.collection('questions').updateOne(filter, { $set: fix.set })).modifiedCount;
     }
     log(`Applied ${written} of ${apply.length} fix(es).`);

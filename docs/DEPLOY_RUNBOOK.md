@@ -977,3 +977,43 @@ with `contentFixes2.json` applied first, i.e. production's current state: steps 
 output above, with `v2.2.1`'s scripts and seed file for the migration dry run; the questions-only
 restore put back the backup's 145 questions and left the other collections unchanged. Both copies
 were dropped (`CONTENT_FIXES.md` §6).
+
+### 11.1 Misconception tags: `contentFixesTags.json`
+
+The 15 approved tags for production-only questions (14 questions; `CONTENT_FIXES.md` §5, approved
+on 2026-12-16; the 14 uncertain tags are deferred and not in the file). Each entry expects the
+exact options and answer its tags were proposed for, and no tags yet (production's questions have
+no `distractors` field, which counts as none), and sets only `distractors`.
+
+**First a release (§10).** `v2.2.2` has neither `contentFixesTags.json` nor the script change that
+checks every expected field and reads a missing `distractors` field as no tags. So tag the commit
+that brings them, deploy it with §10, then check on the Mac:
+
+```bash
+git diff --stat <live tag> main -- backend/database/contentFixesTags.json backend/scripts/applyContentFixes.js
+                                               # empty output
+```
+
+**On the server:** steps 1–5 above, with `--fixes contentFixesTags.json` and these outputs:
+- step 2: a fresh backup, `pyquiz-before-content-update-<date>.gz`;
+- step 3 (dry run): `Fixes:       database/contentFixesTags.json (14 questions)` and
+  `14 content fixes: 14 to apply, 0 already applied, 0 unexpected.`, one `apply  <id> (T-NN):
+  distractors` line per question. `Refusing: …` (for example a question whose options were edited
+  in the admin panel since the proposal): stop, nothing was changed;
+- step 4 (`--apply`, type `pyquiz`): `Applied 14 of 14 fix(es).` and `All 14 content fixes are
+  in place, and every fixed question passes the v2 validators.`;
+- step 5: the dry run again `14 content fixes: 0 to apply, 14 already applied, 0 unexpected.`;
+  `--fixes contentFixes2.json` and `--fixes contentFixes3.json` still `0 to apply`; the migration
+  dry run ends with `READY TO REOPEN`, its step 3 `seed-questions      0`, and its verification
+  says `PASS misconception tags stored: 54` (the 39 seed tags plus these 15);
+- optional: open `67e2dbc0f5addb214fc6a7fc` in the admin panel; the option `what` carries
+  `classes.self-is-optional`.
+
+No restart: the next answer to a tagged option records its misconception on the `AnswerEvent`.
+**Rollback** as above (the `questions` collection from the new backup); the dry run then plans
+`14 to apply` again.
+
+**Rehearsed on 2026-12-16** on a throwaway local restore of
+`pyquiz-before-round2-part2-2026-12-16.gz` with `contentFixes3.json` applied first (production's
+current state): steps 3–5 gave exactly the outputs above, and all 145 questions passed
+`verify-questions --require-checked` on Python 3.9.6 and 3.14.7. The copy was dropped.
