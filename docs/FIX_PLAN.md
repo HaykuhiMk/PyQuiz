@@ -40,11 +40,12 @@ kept as history only.
   password-reset email's wording and makes "PyQuiz" the sender (`fix/email-wording`), against spam
   filtering; code-only, no database or `.env` change. Rollback target: `v2.2.0` (§10.4).
 - **Deploy, 2026-12-16** (by the owner, `DEPLOY_RUNBOOK.md` §10): `v2.2.2` (`993af38`) is live
-  since 2026-12-16: round 2 part 2 approved and the seed file synced for C-09
+  since 2026-12-16, and every 10.3 check passed (`git describe` `v2.2.2`, pm2 online, `/readyz`
+  `{"ready":true,"dbState":1}`): round 2 part 2 approved and the seed file synced for C-09
   (`content/round-2-part2`). Rollback target: `v2.2.1` (§10.4).
 - **Content-only update, 2026-12-16** (by the owner, `DEPLOY_RUNBOOK.md` §11, on `v2.2.2`): round 2
   part 2 (`contentFixes3.json`) is applied on production; details under "Open" item 1. Its backup,
-  `pyquiz-before-round2-part2-2026-12-16.gz`, is on the server.
+  `pyquiz-before-round2-part2-2026-12-16.gz`, is on the server and on the Mac.
 - Measured on 2026-12-09: 391 backend tests in 46 suites; 63 Playwright tests per browser. Detail
   in `PYQUIZ_CURRENT_SYSTEM_DESCRIPTION.md` §13.
 
@@ -61,7 +62,7 @@ kept as history only.
      apply; `--apply` applied 27 of 27; a second dry run planned 0; part 1's dry run still says 13
      already applied; the migration dry run planned no seed change (`seed-questions 0`) and said
      READY TO REOPEN with no WARN. Backup: `pyquiz-before-round2-part2-2026-12-16.gz`, on the
-     server.
+     server and on the Mac.
    - Also still open: misconception tags for the 98 production-only questions (§5 there).
 2. **Docs and thesis:** `FINAL_REPORT.md` describes the state at `3f0ec00` and needs a rewrite;
    the `TODO(author)` items in `PYQUIZ_CURRENT_SYSTEM_DESCRIPTION.md` (title, Related Work,

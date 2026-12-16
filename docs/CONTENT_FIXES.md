@@ -126,7 +126,7 @@ exact local copy of production after the first round.
   dry run planned 27 to apply, 0 unexpected; `--apply` applied 27 of 27; a second dry run planned
   0, and part 1's dry run still says 13 already applied; the migration dry run planned no seed
   change and said READY TO REOPEN with no WARN. Its backup,
-  `pyquiz-before-round2-part2-2026-12-16.gz`, is on the server.
+  `pyquiz-before-round2-part2-2026-12-16.gz`, is on the server and on the Mac.
 
 **The data:** two files in the first round's format, each approved and applied on its own. Only
 C-09 is in both, and each file changes different fields of it (`contentFixes2.json` its options

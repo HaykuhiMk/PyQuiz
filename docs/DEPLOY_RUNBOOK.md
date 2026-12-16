@@ -36,10 +36,11 @@ Values only the owner knows are marked `TODO(author)`.
 > since 2026-12-14, and every check in 10.3 passed.
 >
 > **2026-12-16:** `v2.2.2` (`993af38`, the seed file synced for C-09) is live since 2026-12-16
-> (§10). Then round 2 part 2 (`contentFixes3.json`, 27 entries) was applied on production (§11):
+> (§10), and every check in 10.3 passed (`git describe` `v2.2.2`, pm2 online, `/readyz`
+> `{"ready":true,"dbState":1}`). Then round 2 part 2 (`contentFixes3.json`, 27 entries) was applied on production (§11):
 > 27 of 27, a second dry run planned 0, the migration dry run planned no seed change and said
 > READY TO REOPEN with no WARN. Its backup, `pyquiz-before-round2-part2-2026-12-16.gz`, is on the
-> server.
+> server and on the Mac.
 
 ## 0. Before you start
 
@@ -774,8 +775,8 @@ The nginx headers from 9.3 can stay; the old code ignores them. To undo them any
 - `unset PYQUIZ_URI` on the server (and on the Mac, after closing the tunnel with Ctrl-C if you
   used it).
 - Keep the backups (2026-09-30, the pre-deploy one and `pyquiz-before-round2-2026-12-11.gz` from
-  9.3b, on the server and the Mac; `pyquiz-before-round2-part2-2026-12-16.gz` from §11, on the
-  server) until v2 has run for a while.
+  9.3b, on the server and the Mac; `pyquiz-before-round2-part2-2026-12-16.gz` from §11, also on
+  both) until v2 has run for a while.
 - **Still open after reopening:**
   - done: `contentFixes3.json`, approved on 2026-12-14 and applied on 2026-12-16 (§11);
   - misconception tags for the 98 production-only questions (they need reviewed proposals;
@@ -920,11 +921,13 @@ git diff --stat <live tag> main -- backend/database/contentFixes3.json backend/s
      | sed -E 's#//[^@/]*@#//<credentials>@#g'    # done dumping `pyquiz.questions` (145 documents)
    ```
 
-2. **Back up first**, under its own name, and copy it to the Mac as in 9.3b step 2:
+2. **Back up first**, under its own name, and copy it to the Mac as in 9.3b step 2. Future
+   content updates use the name `pyquiz-before-content-update-<date>.gz` (the 2026-12-16 one is
+   `pyquiz-before-round2-part2-2026-12-16.gz`):
 
    ```bash
    mkdir -p ~/pyquiz-backups
-   BACKUP3=~/pyquiz-backups/pyquiz-before-part2-$(date +%F).gz
+   BACKUP3=~/pyquiz-backups/pyquiz-before-content-update-$(date +%F).gz
    mongodump --uri="$PYQUIZ_URI" --archive="$BACKUP3" --gzip 2>&1 \
      | sed -E 's#//[^@/]*@#//<credentials>@#g' | tail -3
    ls -l "$BACKUP3"
