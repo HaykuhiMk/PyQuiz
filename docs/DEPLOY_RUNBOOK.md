@@ -34,6 +34,12 @@ Values only the owner knows are marked `TODO(author)`.
 >
 > **Routine update on 2026-12-14** (§10): `v2.2.1` (`dba6c3f`, the password-reset email) is live
 > since 2026-12-14, and every check in 10.3 passed.
+>
+> **2026-12-16:** `v2.2.2` (`993af38`, the seed file synced for C-09) is live since 2026-12-16
+> (§10). Then round 2 part 2 (`contentFixes3.json`, 27 entries) was applied on production (§11):
+> 27 of 27, a second dry run planned 0, the migration dry run planned no seed change and said
+> READY TO REOPEN with no WARN. Its backup, `pyquiz-before-round2-part2-2026-12-16.gz`, is on the
+> server.
 
 ## 0. Before you start
 
@@ -768,10 +774,10 @@ The nginx headers from 9.3 can stay; the old code ignores them. To undo them any
 - `unset PYQUIZ_URI` on the server (and on the Mac, after closing the tunnel with Ctrl-C if you
   used it).
 - Keep the backups (2026-09-30, the pre-deploy one and `pyquiz-before-round2-2026-12-11.gz` from
-  9.3b, on the server and the Mac) until v2 has run for a while.
+  9.3b, on the server and the Mac; `pyquiz-before-round2-part2-2026-12-16.gz` from §11, on the
+  server) until v2 has run for a while.
 - **Still open after reopening:**
-  - `contentFixes3.json`, the other 26 fixes of `docs/CONTENT_FIXES.md` §6 plus C-09's
-    explanation: approved on 2026-12-14, to apply as a content-only update (§11);
+  - done: `contentFixes3.json`, approved on 2026-12-14 and applied on 2026-12-16 (§11);
   - misconception tags for the 98 production-only questions (they need reviewed proposals;
     `docs/CONTENT_FIXES.md` §5).
 
@@ -887,7 +893,7 @@ tag.
 ## 11. Content-only update (a `contentFixes*.json` file)
 
 For an **approved** fixes file, such as `contentFixes3.json` (round 2 part 2, approved on
-2026-12-14): no code change, no build, **no app restart**. The apps read questions from the
+2026-12-14, applied on production this way on 2026-12-16): no code change, no build, **no app restart**. The apps read questions from the
 database on every request; nothing caches their content. This is how round 2 part 1 was applied
 on 2026-12-11 (9.3b), on the server against `127.0.0.1:27017`, never port 27018.
 
