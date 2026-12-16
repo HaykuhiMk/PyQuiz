@@ -6,16 +6,28 @@
 
 ## Before you start (for the study coordinator)
 
-TODO(author): fill in before use.
+**Purpose** (as shown to participants): This study evaluates PyQuiz, a web platform for practising
+Python with quizzes. We ask how easy it is to use and how useful you find it for learning Python.
+It evaluates the platform, not you: there are no right or wrong answers.
 
-- Study purpose, in one or two sentences, as shown to participants:
-- Consent statement and how responses are stored and anonymised:
-- Tasks participants complete before answering. Suggested:
-  1. Play one Classic quiz.
-  2. Open Study mode for a topic.
-  3. Complete the Daily Challenge.
-  4. Look at the dashboard's topic mastery.
-- Approximate time needed:
+**Consent** (as shown to participants, before Part A):
+- Taking part is voluntary. You can stop at any time, or skip any question, without giving a
+  reason.
+- The questionnaire is anonymous. We do not collect your name, email address or PyQuiz username,
+  and no answer can be linked to you.
+- The answers are used only in aggregate (totals, medians, groups of comments) for the evaluation
+  of PyQuiz, for example in a thesis. No individual answers are reported on their own in a way
+  that could identify you.
+- By continuing to Part A, you agree to take part.
+
+**Tasks** participants complete before answering:
+1. Play one Classic quiz.
+2. Open Study mode for a topic.
+3. Complete the Daily Challenge.
+4. Look at the dashboard's topic mastery.
+5. Play one Blitz quiz and one Survival quiz (for C5a and C5b).
+
+**Time needed:** about 20 minutes, the tasks included.
 
 ## Part A — About you (optional)
 
@@ -29,9 +41,8 @@ TODO(author): fill in before use.
 ## Part B — Usability (SUS-style)
 
 The ten statements below follow the structure of the System Usability Scale (SUS), with "this
-system" replaced by "PyQuiz". TODO(author): check each item's wording against the original SUS
-source and add the full citation in the thesis before use; the standard scoring below assumes the
-items are unchanged.
+system" replaced by "PyQuiz" (Brooke, 1996). The standard scoring below assumes the items are
+otherwise unchanged. TODO(author): verify each item's wording against Brooke (1996) before use.
 
 Rate each statement: 1 = Strongly disagree, 2 = Disagree, 3 = Neutral, 4 = Agree, 5 = Strongly
 agree.
@@ -54,7 +65,15 @@ agree.
 2. For the even-numbered items (B2, B4, B6, B8, B10), the contribution is 5 minus the response.
 3. Add the ten contributions and multiply by 2.5, giving a score from 0 to 100 per participant.
 4. Report the mean (and spread) across participants; don't interpret individual item scores as
-   percentages.
+   percentages. Interpreting the mean (for example with adjective ratings) follows Bangor, Kortum
+   and Miller (2008).
+
+**References** (TODO(author): verify each against the source before citing it in the thesis):
+- Brooke, J. (1996). SUS: A "quick and dirty" usability scale. In P. W. Jordan, B. Thomas, B. A.
+  Weerdmeester & I. L. McClelland (Eds.), *Usability Evaluation in Industry* (pp. 189–194).
+  London: Taylor & Francis.
+- Bangor, A., Kortum, P. T., & Miller, J. T. (2008). An empirical evaluation of the System
+  Usability Scale. *International Journal of Human–Computer Interaction, 24*(6), 574–594.
 
 ## Part C — Learning perception
 
@@ -66,7 +85,8 @@ Same scale: 1 = Strongly disagree … 5 = Strongly agree.
 | C2 | The explanations after each question helped me understand why an answer is correct. | ☐ | ☐ | ☐ | ☐ | ☐ |
 | C3 | The per-topic mastery on the dashboard showed me which topics to practise next. | ☐ | ☐ | ☐ | ☐ | ☐ |
 | C4 | Study mode was useful for reviewing a topic before taking a quiz on it. | ☐ | ☐ | ☐ | ☐ | ☐ |
-| C5 | Blitz or Survival mode made me recall answers more carefully than untimed practice. | ☐ | ☐ | ☐ | ☐ | ☐ |
+| C5a | Blitz mode (timed) made me recall answers more carefully than untimed practice. | ☐ | ☐ | ☐ | ☐ | ☐ |
+| C5b | Survival mode made me recall answers more carefully than untimed practice. | ☐ | ☐ | ☐ | ☐ | ☐ |
 | C6 | The Daily Challenge would encourage me to practise regularly. | ☐ | ☐ | ☐ | ☐ | ☐ |
 | C7 | Points, streaks and achievements motivated me to keep practising. | ☐ | ☐ | ☐ | ☐ | ☐ |
 | C8 | The leaderboard motivated me more than it discouraged me. | ☐ | ☐ | ☐ | ☐ | ☐ |
@@ -81,10 +101,13 @@ Same scale: 1 = Strongly disagree … 5 = Strongly agree.
 
 ## Notes for analysis
 
-TODO(author): decide and document these before the study, not after:
-- Minimum number of participants, and how they are recruited.
-- Whether Part C is analysed per item, as a combined scale, or both, and which statistics you
-  report.
-- How open answers are coded (e.g. thematic grouping), and by whom.
-- Known limitations: self-reported perception is not a measure of learning. A learning-outcome
+Decided before the study, not after:
+- **Participants:** a target of 15–30. TODO(author): how they are recruited.
+- **Part B:** the SUS score per participant, then the mean and spread (above).
+- **Part C:** reported per item (C1–C9, with C5a and C5b separately), as the median and the
+  distribution of answers (how many chose 1, 2, 3, 4 and 5). The items are not combined into one
+  scale.
+- **Part D:** open answers grouped thematically; the themes are reported with how many answers
+  fall under each. TODO(author): who does the grouping.
+- **Known limitations**: self-reported perception is not a measure of learning. A learning-outcome
   claim would need a separate design (e.g. a pre/post knowledge test).

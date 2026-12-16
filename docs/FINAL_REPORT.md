@@ -296,7 +296,8 @@ Chromium, Firefox and WebKit, all green.
   §16 Pedagogical Background (retrieval practice, gamification), with citations; §17 claims about
   learning outcomes, which need the user study; §18.1 production-like benchmark numbers; §18.2
   the user study itself.
-- `docs/evaluation/questionnaire.md`: the final item set and any approval, the study's purpose
-  and consent text, the SUS wording and citation, and the analysis plan.
+- `docs/evaluation/questionnaire.md`: the final item set and any approval, verifying the SUS
+  wording and the two references, how participants are recruited, and who groups the open
+  answers.
 - `docs/DEPLOY_RUNBOOK.md`: the SSH host and user, how a username collision is renamed (§6), and
   how to stop the app in a rollback (§8).
