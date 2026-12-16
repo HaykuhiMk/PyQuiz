@@ -115,8 +115,8 @@ description §19).
 
 Production ran commit `9b0d8b4` (2025-04-05) plus 11 files changed on the server, with data the
 code didn't explain: answers stored as `correctAnswer`, 98 questions not in the seed set, 247
-quiz sessions of an old model, 4 case-insensitive username collisions (`FIX_PLAN.md`,
-"Deployment preparation").
+quiz sessions of an old model, and 8 accounts whose usernames collide case-insensitively, in 4
+pairs (`FIX_PLAN.md`, "Deployment preparation"; `DEPLOY_RUNBOOK.md` §6).
 - **`backend/scripts/productionMigration.js`** (`8af0dbb`): one ordered, idempotent conversion in
   10 steps plus verification, from `correctAnswer → answer` to building every v2 index. The
   connection string comes only from `--uri`; it is a dry run by default, `--apply` asks for the
@@ -126,22 +126,26 @@ quiz sessions of an old model, 4 case-insensitive username collisions (`FIX_PLAN
   them (`3a831d0`).
 - **Rehearsal** (`bea21ba`): the backup restored into a fresh local database, dry run, apply, a
   second apply changing nothing, and v2 smoke-tested against it in a browser.
-- **The owner converted production on 2026-10-01**: READY TO REOPEN. The username collisions were
-  resolved by the owner (READY TO REOPEN requires every user to have `usernameLower`).
+- **The owner converted production on 2026-10-01**: READY TO REOPEN. The migration's
+  `username-lower` step backfilled 52 of the 60 users and skipped the 8 colliding accounts; the
+  owner then resolved the 4 pairs (`DEPLOY_RUNBOOK.md` §6), since READY TO REOPEN requires every
+  user to have `usernameLower`.
 - **Real-data audit** on an exact local copy (`fix/real-data-audit`): case-sensitive emails
   (now lowercase everywhere, and `scripts/lowercaseEmails.js` for the 3 stored mixed-case
   emails, `a5682b2`), the empty last page of paged lists (`c555c04`), Next and exhausted-attempt
   states in Classic/Survival (`a4cb3c2`), explanation line breaks (`a4e1641`), id and code in the
   admin question list (`aac5988`), the favicon (`322cca6`), CORS limited to `CLIENT_URI` in
   production (`fcb7677`), and the verifier's rule for output followed by an error (`ae563bb`).
-- **Round 1 of the content fixes** (§8 below) was applied on production by the owner before
-  reopening.
+- **Round 1 of the content fixes** (§8 below) was applied on production by the owner on
+  2026-10-01; the backup `pyquiz-with-content-fixes.gz` was taken from production after it, at
+  21:14 that day.
 
 ## 5. QA of v2.1 (2026-10-02)
 
-Branch `qa/v2.1`, merged as `f12456b`. TODO(author): the full QA report
-(`tmp/qa/QA_REPORT.md`) isn't committed; its total number of findings isn't recorded in the
-repository. The fixes that are:
+Branch `qa/v2.1`, merged as `f12456b`. The QA report (`tmp/qa/QA_REPORT.md`, local, not
+committed) has **48 findings, no blocker**: 11 code and site findings (F-01 to F-11: 2 major, 5
+minor, 4 cosmetic) and 37 content findings (C-01 to C-37: 5 major, 22 minor, 10 cosmetic). The
+fixes:
 - quiz: a correct retry replaces "try again", and the result is announced to screen readers
   (`6791baa`, `1be7fef`);
 - forgot password accepts every address registration accepts (`6ea7c8c`); avatars only real JPG,
@@ -186,7 +190,7 @@ a second run changes nothing. Rehearsed on local copies first, applied on produc
 
 | Round | File | Questions | Approved | On production |
 |---|---|---|---|---|
-| 1 (real-data audit) | `contentFixes.json` | 20 | 2026-10-01 | before reopening; TODO(author): the exact date |
+| 1 (real-data audit) | `contentFixes.json` | 20 | 2026-10-01 | 2026-10-01 (backup after it: `pyquiz-with-content-fixes.gz`, 21:14) |
 | 2, part 1 (v2.1 QA: the 5 majors and every "answer stands out by its format" item) | `contentFixes2.json` | 13 | 2026-12-09 | 2026-12-11, before the apps started (runbook 9.3b) |
 | 2, part 2 (wording, error naming, difficulty labels, typos, weak distractors; C-09's explanation) | `contentFixes3.json` | 26 + C-09 (27 entries) | 2026-12-14 | 2026-12-16, content-only update (runbook §11) |
 
@@ -228,7 +232,8 @@ and 3.14 and the migration dry run saying READY TO REOPEN.
   `localhost`. Backup: `pyquiz-before-round2-2026-12-11.gz`.
 - **2026-12-14, `v2.2.1` (`dba6c3f`), runbook §10** (the first routine update): the
   password-reset email had landed in spam with SPF, DKIM and DMARC passing; it now has "PyQuiz"
-  as sender and plainer wording (`d55a34c`). Every 10.3 check passed.
+  as sender and plainer wording (`d55a34c`). Every 10.3 check passed, and the owner's check the
+  same day found the reset email in the inbox.
 - **2026-12-14, production `npm audit`**: the frontend clean; the backend has 4 advisories
   published 2026-12-04 to 12-10 (MongoDB driver 6.20.0 via mongoose 8: SRV redirection critical,
   `timeoutMS` reply mix-up high, OIDC moderate; glob via swagger-jsdoc moderate). None applies to
@@ -257,13 +262,15 @@ the one-off `scripts/` and `database/` tools).
 | Statements | 77.19% | 89.87% | 90.79% | 90.82% (1515/1668) |
 | Functions | 72.57% | 90.80% | 92.09% | 92.12% (269/292) |
 
-The "Now" column was measured on 2026-12-16 on the owner's laptop (Node v24.22.0), at `61159f8`, the commit
-before this report: all 394 tests passed under coverage. The three tests added since 2026-12-09: the seed file holding the approved round-2 fixes
-(`37d3972`, extended to part 2 in `43106d4`) and two for the password-reset email (`d55a34c`).
+The "Now" column was measured on 2026-12-16 at `61159f8`, the commit before this report, locally on
+the owner's laptop with **Node 24.22.0**; CI and production run **Node 22.22.0**. All 394 tests
+passed under coverage. The three tests added since 2026-12-09: the seed file holding the approved
+round-2 fixes (`37d3972`, extended to part 2 in `43106d4`) and two for the password-reset email
+(`d55a34c`).
 
-`npm run lint` is clean, and `npm run typecheck` passes, but it is a syntax check only
-(`checkJs` off; 1,564 errors if enabled, system description §19). CI on `main` at `61159f8` (run 49773546300): backend
-(lint, typecheck, tests, build), question answers on Python 3.9 and 3.14, and Playwright in
+`npm run lint` is clean, and `npm run typecheck` passes, but it is a syntax check only (`checkJs`
+off; 1,564 errors if enabled, system description §19). CI on `main` at `61159f8` (run 49773546300):
+backend (lint, typecheck, tests, build), question answers on Python 3.9 and 3.14, and Playwright in
 Chromium, Firefox and WebKit, all green.
 
 ## 12. Open items
@@ -293,5 +300,3 @@ Chromium, Firefox and WebKit, all green.
   and consent text, the SUS wording and citation, and the analysis plan.
 - `docs/DEPLOY_RUNBOOK.md`: the SSH host and user, how a username collision is renamed (§6), and
   how to stop the app in a rollback (§8).
-- This report: the QA report's total number of findings (§5) and the date round 1 was applied on
-  production (§8).

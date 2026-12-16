@@ -65,9 +65,9 @@ kept as history only.
      server and on the Mac.
    - Also still open: misconception tags for the 98 production-only questions (§5 there).
 2. **Docs and thesis:** `FINAL_REPORT.md` was rewritten on 2026-12-16 as the report for the whole
-   project (to the live `v2.2.2`); its two `TODO(author)` items (the QA report's finding count,
-   round 1's production date) and the `TODO(author)` items in `PYQUIZ_CURRENT_SYSTEM_DESCRIPTION.md` (title, Related Work,
-   Pedagogical Background, user study, hosting details) are the owner's.
+   project (to the live `v2.2.2`). The `TODO(author)` items in
+   `PYQUIZ_CURRENT_SYSTEM_DESCRIPTION.md` (title, Related Work, Pedagogical Background, user
+   study, hosting details) are the owner's.
 3. **Dependencies: production `npm audit` (2026-12-14).** `npm audit --omit=dev`: frontend clean;
    backend 4 advisories, all published 2026-12-04 to 2026-12-10, after the last audit fix
    (`chore/deps-audit-fix` and cross-spawn, clean for production until then). **None applies to
