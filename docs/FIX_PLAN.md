@@ -64,9 +64,10 @@ kept as history only.
      READY TO REOPEN with no WARN. Backup: `pyquiz-before-round2-part2-2026-12-16.gz`, on the
      server and on the Mac.
    - Also still open: misconception tags for the 98 production-only questions (§5 there).
-2. **Docs and thesis:** `FINAL_REPORT.md` describes the state at `3f0ec00` and needs a rewrite;
-   the `TODO(author)` items in `PYQUIZ_CURRENT_SYSTEM_DESCRIPTION.md` (title, Related Work,
-   Pedagogical Background, user study, hosting details) are the owner's.
+2. **Docs and thesis:** `FINAL_REPORT.md` was rewritten on 2026-12-16 as the report for the whole
+   project (to the live `v2.2.2`). The `TODO(author)` items in
+   `PYQUIZ_CURRENT_SYSTEM_DESCRIPTION.md` (title, Related Work, Pedagogical Background, user
+   study, hosting details) are the owner's.
 3. **Dependencies: production `npm audit` (2026-12-14).** `npm audit --omit=dev`: frontend clean;
    backend 4 advisories, all published 2026-12-04 to 2026-12-10, after the last audit fix
    (`chore/deps-audit-fix` and cross-spawn, clean for production until then). **None applies to
