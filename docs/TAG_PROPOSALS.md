@@ -1,6 +1,34 @@
 # Misconception tags for the 98 production-only questions (proposal)
 
-**Status: proposed, NOT approved, nothing applied.** For review by the owner. The data is in `backend/database/tagProposals.json`; no script applies it yet.
+**Decision (owner, 2026-12-16): the 15 "sure" tags are approved; the 14 uncertain ones are
+deferred.**
+- **Approved:** the 15 sure tags, on 14 questions, are in `backend/database/contentFixesTags.json`
+  and applied with `applyContentFixes.js --fixes contentFixesTags.json` (`DEPLOY_RUNBOOK.md` §11).
+  Checked before approval: `generators.map-returns-list` covers `filter` as well as `map` (its
+  belief is "`map`/`filter`/`zip` return lists", `CONCEPT_GRAPH.md` §3), so the sure tag on
+  `67e05cb0…` (#9, a `filter` question) stays.
+- **Deferred: decide with real answer data from `AnswerEvent`.** Not applied; they stay listed here,
+  marked **(uncertain)** below:
+
+| # | Question | Option | Proposed misconception |
+|---|---|---|---|
+| 4 | `67e503a6…` | `Helen` | `classes.class-attribute-per-instance` |
+| 5 | `67e50716…` | `3` | `classes.augmented-assignment-updates-class` |
+| 7 | `67e2b6de…` | `Bad index After fetch` | `exceptions.most-specific-handler-wins` |
+| 7 | `67e2b6de…` | `Bad index The end?` | `exceptions.most-specific-handler-wins` |
+| 9 | `67e05cb0…` | `<class 'list'> \| [4, 8]` | `generators.map-returns-list` |
+| 9 | `67e05cb0…` | `<class 'list'> \| [9] \| []` | `generators.map-returns-list` |
+| 9 | `67e05cb0…` | `<class 'list'> \|` | `generators.map-returns-list` |
+| 10 | `67e19688…` | `10 test 12` | `generators.call-runs-body` |
+| 11 | `67e2b610…` | `[0, 1, 2, 3, 4, 5, StopIteration]` | `loops.range-includes-stop` |
+| 14 | `67e2e978…` | `Box Box2D` | `inheritance.parent-init-runs-automatically` |
+| 15 | `67e2eb67…` | `Box2D Box3D` | `inheritance.parent-init-runs-automatically` |
+| 16 | `67e2f1c1…` | `Box Magic` | `inheritance.parent-init-runs-automatically` |
+| 17 | `67e05fd9…` | `False` | `mutability.arguments-are-copied` |
+| 19 | `67e06be9…` | `['i']` | `scope.loop-comprehension-scope-confusion` |
+
+`backend/database/tagProposals.json` stays the full proposal (all 29, with their confidence); nothing
+reads it at run time.
 
 **Source:** question content only, from `tmp/qa/questions.json` (the export of `pyquiz_qa`, an exact local copy of production after the first round of content fixes), with `contentFixes2.json` applied, which is how production looks since the 2026-12-11 deploy. No database was used.
 

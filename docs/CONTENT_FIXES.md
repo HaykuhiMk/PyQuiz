@@ -101,7 +101,7 @@ print something and then raise, so there are no other violations. The seed quest
 |---|---|---|
 | `67e171bdf5addb214fc6a7d3` (#43) | `return 2` inside `finally` makes Python 3.14 print `SyntaxWarning: 'return' in a 'finally' block`. The output (`2`) and the answer are unchanged. | **Owner's decision:** keep the code and the answer (the question teaches that a `return` in `finally` overrides the earlier one), and add one sentence to the explanation saying that Python 3.14 warns about it, because the behaviour is easy to misread. The verifier accepts it: the warning goes to stderr. |
 
-## 5. For the later misconception tagging of production-only questions
+## 5. Misconception tagging of production-only questions
 
 - `67e2f3bff5addb214fc6a82d` (Box Magic): the new wrong option `Box2D Box3D Magic` is a candidate
   for an `inheritance` misconception about `super()`. It's what a learner gets who thinks
@@ -110,7 +110,28 @@ print something and then raise, so there are no other violations. The seed quest
   get their tag proposals.
   - **Proposed (2026-12-11, `docs/TAG_PROPOSALS.md`): "none".** `super-means-parent-class` taken
     literally predicts `Magic`, not this option, which needs two unlisted beliefs (`super(Box2D,
-    self)` starting at Box2D itself, then continuing through the MRO). Not approved yet.
+    self)` starting at Box2D itself, then continuing through the MRO). It stays untagged: the
+    decision below applies only the sure tags.
+
+**Decision on the tag proposals (owner, 2026-12-16).** `docs/TAG_PROPOSALS.md` proposed 29 tags on
+19 of the 98 production-only questions (15 sure, 14 uncertain).
+- **The 15 sure tags are approved** (14 questions), after checking that
+  `generators.map-returns-list` covers `filter` as well as `map` (it does: "`map`/`filter`/`zip`
+  return lists"). They are in `backend/database/contentFixesTags.json`, applied with
+  `applyContentFixes.js --fixes contentFixesTags.json` under the same rules as the content fixes,
+  and each entry also expects the exact options and answer its tags were proposed for
+  (`DEPLOY_RUNBOOK.md` §11).
+- **The 14 uncertain tags are deferred: decide with real answer data from `AnswerEvent`.** They
+  are not applied and stay listed in `docs/TAG_PROPOSALS.md`.
+- **Rehearsed on 2026-12-16** on a throwaway local restore of
+  `pyquiz-before-round2-part2-2026-12-16.gz` with `contentFixes3.json` applied (production's
+  current state): the dry run planned 14 to apply, 0 unexpected; `--apply` put all 14 in place,
+  every question passing the validators; a second dry run planned 0, and those of
+  `contentFixes2.json` and `contentFixes3.json` still 0; all 145 questions passed
+  `verify-questions --require-checked` on Python 3.9.6 and 3.14.7; the migration dry run said
+  READY TO REOPEN with no WARN, 54 tags stored (39 + 15). The copy was dropped.
+- **Not on production yet.** The server's `v2.2.2` has neither the file nor the script change, so
+  it goes out with the next release (§10), then §11.
 
 ## 6. Second round: the v2.1 QA content findings (both parts applied)
 

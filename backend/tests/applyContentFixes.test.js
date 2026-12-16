@@ -296,3 +296,81 @@ describe('scripts/applyContentFixes.js --fixes contentFixes2.json', () => {
     }
   });
 });
+
+// Misconception tags for production-only questions (approved 2026-12-16: the
+// 15 "sure" tags of docs/TAG_PROPOSALS.md; the 14 uncertain ones are
+// deferred). Each entry expects the exact options and answer the tags were
+// proposed for, and no tags yet; production's questions have no distractors
+// field at all, which counts as no tags.
+describe('scripts/applyContentFixes.js --fixes contentFixesTags.json', () => {
+  const { fixes: tagFixes } = require('../database/contentFixesTags.json');
+  const { proposals } = require('../database/tagProposals.json');
+  const TAGS = ['--fixes', 'contentFixesTags.json'];
+
+  // As production has them: the expected options and answer, no distractors field.
+  async function insertTagsCurrent() {
+    await questions().insertMany(
+      tagFixes.map((f) => ({
+        _id: oid(f.id),
+        question: 'What will be the output of the following code?',
+        code: 'print(1)',
+        options: f.expect.options,
+        answer: f.expect.answer,
+        difficulty: 'easy',
+        primaryTopic: 'classes',
+        secondaryTopics: [],
+        explanation: 'old',
+        createdBy: 'admin',
+      }))
+    );
+  }
+
+  it('holds exactly the 15 sure tags of the proposal, on wrong options, and no uncertain tag', () => {
+    const sure = proposals.flatMap((p) => p.tags.filter((t) => t.confidence === 'sure').map((t) => `${p.id} ${t.option} ${t.misconceptionId}`));
+    const inFile = tagFixes.flatMap((f) => f.set.distractors.map((t) => `${f.id} ${t.option} ${t.misconceptionId}`));
+    expect(inFile.sort()).toEqual(sure.sort());
+    expect([tagFixes.length, inFile.length]).toEqual([14, 15]);
+    for (const f of tagFixes) {
+      const proposal = proposals.find((p) => p.id === f.id);
+      expect(f.expect).toEqual({ ...proposal.expect, distractors: [] });
+      for (const t of f.set.distractors) {
+        expect(f.expect.options).toContain(t.option);
+        expect(t.option).not.toBe(f.expect.answer);
+      }
+    }
+  });
+
+  it('a missing distractors field counts as no tags: --apply sets every tag; a second run changes nothing', async () => {
+    await insertTagsCurrent();
+    const dry = await run(['--uri', uri(), ...TAGS]);
+    expect(dry.out).toContain('14 content fixes: 14 to apply, 0 already applied, 0 unexpected.');
+    const res = await run(['--uri', uri(), ...TAGS, '--apply'], `${mongoose.connection.name}\n`);
+    expect(res.out).toContain('All 14 content fixes are in place, and every fixed question passes the v2 validators.');
+    expect(res.code).toBe(0);
+    for (const f of tagFixes) expect((await questions().findOne({ _id: oid(f.id) })).distractors).toEqual(f.set.distractors);
+    expect((await run(['--uri', uri(), ...TAGS])).out).toContain('14 content fixes: 0 to apply, 14 already applied, 0 unexpected.');
+  });
+
+  it('refuses everything if a question\'s options changed, although the fix sets only distractors', async () => {
+    await insertTagsCurrent();
+    const [first] = tagFixes;
+    await questions().updateOne({ _id: oid(first.id) }, { $set: { options: [...first.expect.options.slice(0, -1), 'edited in the admin panel'] } });
+    const before = await snapshot();
+    const res = await run(['--uri', uri(), ...TAGS, '--apply'], `${mongoose.connection.name}\n`);
+    expect(res.code).toBe(1);
+    expect(res.out).toContain(`${first.id} (${first.ref}): current content doesn't match the expected value of: options`);
+    expect(await snapshot()).toBe(before);
+  });
+
+  it('refuses everything if a question already has other tags', async () => {
+    await insertTagsCurrent();
+    const [first] = tagFixes;
+    const other = first.expect.options.find((o) => o !== first.expect.answer && o !== first.set.distractors[0].option);
+    await questions().updateOne({ _id: oid(first.id) }, { $set: { distractors: [{ option: other, feedback: 'set in the admin panel' }] } });
+    const before = await snapshot();
+    const res = await run(['--uri', uri(), ...TAGS, '--apply'], `${mongoose.connection.name}\n`);
+    expect(res.code).toBe(1);
+    expect(res.out).toContain(`${first.id} (${first.ref}): current content doesn't match the expected value of: distractors`);
+    expect(await snapshot()).toBe(before);
+  });
+});
