@@ -45,11 +45,13 @@ async function hitUntil429(makeRequest, max) {
   throw new Error(`no 429 within ${max} requests`);
 }
 
-// The two tests below exhaust a real rate limit by sending real requests
-// (up to 70 session starts; 1001 general /api requests), so how long they
-// take depends on machine speed: about 1.3 s and 2.4 s on an idle dev laptop,
-// but over Jest's 5 s default under CPU load, which made them fail
-// intermittently. They get an explicit timeout sized for that work instead.
+// The limiter tests below exhaust a real rate limit by sending real requests
+// (up to 25 forgot-password requests; 70 session starts; 1001 general /api
+// requests), so how long they take depends on machine speed: the last two
+// about 1.3 s and 2.4 s on an idle dev laptop, but over Jest's 5 s default
+// under CPU load, which made them fail intermittently (the forgot-password
+// one too, on 2026-12-16). They get an explicit timeout sized for that work
+// instead.
 const LIMITER_TEST_TIMEOUT_MS = 30000;
 
 describe('central error envelope', () => {
@@ -76,7 +78,7 @@ describe('central error envelope', () => {
     const res = await hitUntil429(() => request(app).post('/api/v1/auth/forgot-password').send({ email: 'x@example.com' }), 25);
     expectEnvelope(res, 429, /too many attempts/i);
     expect(res.headers['ratelimit-limit']).toBeDefined();
-  });
+  }, LIMITER_TEST_TIMEOUT_MS);
 
   it('contact rate limiter (429)', async () => {
     const res = await hitUntil429(() => request(app).post('/api/v1/contact').send({ website: 'spam' }), 10);
