@@ -42,9 +42,16 @@ repo too; `backend/scripts/start-mongo.sh` uses `~/mongodb/bin/mongod` and
 `~/mongodb/data`, and logs to `~/mongodb/logs/mongod.log` (override with
 `MONGO_BIN`, `MONGO_DATA_DIR` and `MONGO_LOG_PATH`).
 
-2. Install dependencies:
+2. Use Node 22.22.0 and install dependencies.
+
+The project runs on Node 22.22.0, the version CI and production use, and
+`.node-version` at the repository root pins it. With
+[fnm](https://github.com/Schniz/fnm), run `fnm install` once, then `fnm use`
+in the repository, or add `--use-on-cd` to the `fnm env` line in your shell
+profile to switch on `cd`.
 
 ```bash
+fnm use
 cd backend && npm install
 cd ../frontend && npm install
 ```
