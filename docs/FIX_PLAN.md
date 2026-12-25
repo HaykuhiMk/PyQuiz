@@ -102,10 +102,12 @@ kept as history only.
    2026-12-16 on the owner's laptop (Node 24.22.0): twice, after a backend run had printed its
    results, Jest didn't exit ("Jest did not exit one second after the test run has completed").
    CI (Node 22.22.0) exits normally. The local hangs were on Node 24.22.0, although the project's
-   Node version is 22.22.0 (CI's `node-version` in `.github/workflows/ci.yml`, and production;
-   the repository has no `.node-version` file). So the **first step is to retest locally on Node
-   22.22.0**. If it still hangs there, the CI-only open-handle report (`7be7407`) names what keeps
-   the process alive when the variable is set. Not investigated yet.
+   Node version is 22.22.0 (CI's `node-version` in `.github/workflows/ci.yml`, and production).
+   The repository had no `.node-version` file then, so `fnm use` found no version; it now has one
+   (`22`, branch `chore/node-version`). So the **first step is to retest locally on Node
+   22.22.0** (`fnm install 22.22.0`, then `fnm use` in the repository). If it still hangs
+   there, the CI-only open-handle report (`7be7407`) names what keeps the process alive when
+   the variable is set. Not investigated yet.
 
 Resumption document for the `fix/review-weaknesses` audit/remediation task, written so a fresh
 session can do the remaining work (Phase 6) without the conversation that produced Phases 0–5.
